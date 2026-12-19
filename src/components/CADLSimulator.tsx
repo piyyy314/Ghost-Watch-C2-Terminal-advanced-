@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { SystemState } from "../types";
-import { Shield, Play, RefreshCw, Cpu, Activity, AlertTriangle, Hammer, Crosshair, Download } from "lucide-react";
+import { Shield, RefreshCw, Crosshair, Download } from "lucide-react";
 
 interface CADLSimulatorProps {
   systemState: SystemState;
@@ -17,18 +17,26 @@ export default function CADLSimulator({ systemState, sendStateUpdate, addSystemL
     "Green Pine tracking arrays running baseline sweep."
   ]);
 
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  useEffect(() => {
+    return () => {
+      timersRef.current.forEach(clearTimeout);
+    };
+  }, []);
+
   const handleDownloadCADLState = () => {
     const textContent = `========================================================================
 GHOST-WATCH SYSTEM BLUEPRINT - CADL PROFILE ACTIVE CONFIG TEMPLATE
 ========================================================================
 Timestamp: ${new Date().toISOString()}
-Target Hardware Binding: HB-9982-AX-2026 Core Console
+Target Hardware Binding: ${systemState.hardwareBindingId} Core Console
 Active CADL Shift Protocol Level: L${systemState.cadlLevel}
 Deceptive Status Metric: ${systemState.cadlStatus}
 
 --- DECISION METRIC VARIABLES ---
 Intercept Target Reliability Index: ${interceptRate}%
-Green Pine Radar Carrier Wave: ${greenPineFreq} MHz
+Green Pine Radar Carrier Wave: ${greenPineFreq.toFixed(2)} MHz
 System Active Trajectory Threat Saturated Counter: ${systemState.activeThreats}
 
 --- SIMULATOR INCIDENT ACTION TIMELINE ---
@@ -49,88 +57,79 @@ END OF DOCUMENT // ACTIVE WAR-ROOM TEMPLATE EXPORT COMPLIANT
     addSystemLog("INFO", "DOWNLOADER", `Exported active CADL Level L${systemState.cadlLevel} profile template.`);
   };
 
-  const handleEscalateManual = (level: number) => {
-    fetch("/api/cadl/escalate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ level })
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success) {
-          fetch("/api/state")
-            .then((res) => res.json())
-            .then((serverState) => {
-              sendStateUpdate(serverState);
-              addSystemLog("ALERT", "CADL_SIM", `Operator manually shifted CADL level to ${level}.`);
-            });
-        }
+  const handleEscalateManual = async (level: number) => {
+    try {
+      const res = await fetch("/api/cadl/escalate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ level })
       });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        const stateRes = await fetch("/api/state");
+        if (stateRes.ok) {
+          const serverState = await stateRes.json();
+          sendStateUpdate(serverState);
+        }
+      }
+    } catch {
+      addSystemLog("CRITICAL", "CADL_SIM", `Failed to escalate CADL to level ${level}.`);
+    }
   };
 
   const handleInjectThreat = (threatType: string) => {
+    if (activeInject !== null) return;
     setActiveInject(threatType);
-    
-    if (threatType === "PROBE") {
-      setSimulationLogs(prev => ["[INJECT] Automated network port sweep identified. Threat velocity: Low.", ...prev].slice(0, 50));
 
-      // Deploy CADL Level 2 Delay
-      setTimeout(() => {
+    if (threatType === "PROBE") {
+      setSimulationLogs((prev) => ["[INJECT] Automated network port sweep identified. Threat velocity: Low.", ...prev].slice(0, 50));
+
+      timersRef.current.push(setTimeout(() => {
         handleEscalateManual(2);
         setInterceptRate(98.9);
-      }, 800);
-    } 
-    else if (threatType === "PIVOT") {
-      setSimulationLogs(prev => ["[INJECT] Lateral access alert on logistics node NS-03. Threat velocity: High.", ...prev].slice(0, 50));
+      }, 800));
+    } else if (threatType === "PIVOT") {
+      setSimulationLogs((prev) => ["[INJECT] Lateral access alert on logistics node NS-03. Threat velocity: High.", ...prev].slice(0, 50));
 
-      // Deploy CADL Level 3 Reroute to Aether honeypot
-      setTimeout(() => {
-        handleEscalateManual(3);
+      timersRef.current.push(setTimeout(async () => {
         setInterceptRate(99.2);
-
-        // Simulate a Canary lure triggering from state
-        if (systemState.actsLedger.length > 0) {
-          const firstLure = systemState.actsLedger[0];
-          fetch("/api/acts/trigger", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ lureId: firstLure.id })
-          }).then(() => {
-            fetch("/api/state")
-              .then((res) => res.json())
-              .then((serverState) => {
-                sendStateUpdate(serverState);
-              });
-          });
+        try {
+          if (systemState.actsLedger.length > 0) {
+            const targetLure = systemState.actsLedger.find((l) => l.status !== "TRIGGERED") || systemState.actsLedger[0];
+            await fetch("/api/acts/trigger", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ lureId: targetLure.id })
+            });
+          }
+          await handleEscalateManual(3);
+        } catch {
+          addSystemLog("CRITICAL", "CADL_SIM", "Failed to complete PIVOT threat injection.");
         }
-      }, 800);
-    } 
-    else if (threatType === "EXFIL") {
-      setSimulationLogs(prev => ["[INJECT] Massive encrypted data tunnel stream opened toward external subnet. Threat velocity: Saturated.", ...prev].slice(0, 50));
+      }, 800));
+    } else if (threatType === "EXFIL") {
+      setSimulationLogs((prev) => ["[INJECT] Massive encrypted data tunnel stream opened toward external subnet. Threat velocity: Saturated.", ...prev].slice(0, 50));
 
-      // Deploy CADL Level 4 Degrade
-      setTimeout(() => {
+      timersRef.current.push(setTimeout(() => {
         handleEscalateManual(4);
         setInterceptRate(99.6);
-      }, 800);
-    } 
-    else if (threatType === "QUANTUM") {
-      setSimulationLogs(prev => ["[INJECT] Ballistic decryption salvage attempt on NIST vault nodes. Threat velocity: Extreme CRQC.", ...prev].slice(0, 50));
+      }, 800));
+    } else if (threatType === "QUANTUM") {
+      setSimulationLogs((prev) => ["[INJECT] Ballistic decryption salvage attempt on NIST vault nodes. Threat velocity: Extreme CRQC.", ...prev].slice(0, 50));
 
-      // Deploy CADL Level 5 Neutralize
-      setTimeout(() => {
+      timersRef.current.push(setTimeout(() => {
         handleEscalateManual(5);
         setInterceptRate(100.0);
-      }, 1000);
+      }, 1000));
     }
 
-    setTimeout(() => {
+    timersRef.current.push(setTimeout(() => {
       setActiveInject(null);
-    }, 2500);
+    }, 2500));
   };
 
   const clearSimLogs = () => {
-    setSimulationLogs(["Simulation timeline resetted."]);
+    setSimulationLogs(["Simulation timeline reset."]);
   };
 
   return (

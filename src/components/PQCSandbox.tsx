@@ -1,49 +1,79 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Key, Shield, Info, Activity, RefreshCw, Layers, FileCode, Download } from "lucide-react";
 
 interface PQCSandboxProps {
   addSystemLog: (level: string, source: string, message: string) => void;
 }
 
+interface HybridKeyResult {
+  success: boolean;
+  protocol: string;
+  alicePubKey: string;
+  bobPubKey: string;
+  sharedSec: string;
+}
+
 export default function PQCSandbox({ addSystemLog }: PQCSandboxProps) {
-  const [activeStep, setActiveStep] = useState(1);
+  const [activeStep, setActiveStep] = useState(0);
   const [isComputing, setIsComputing] = useState(false);
-  const [hybridKey, setHybridKey] = useState<any>(null);
+  const [hybridKey, setHybridKey] = useState<HybridKeyResult | null>(null);
   const [latticeSize, setLatticeSize] = useState("ML-KEM-768");
   const [signStatus, setSignStatus] = useState<string | null>(null);
   const [docContent, setDocContent] = useState("GHOST-WATCH OPERATIONAL PROTOCOLS // DO NOT DISTRIBUTE");
 
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  useEffect(() => {
+    return () => {
+      timersRef.current.forEach(clearTimeout);
+    };
+  }, []);
+
   const runHandshake = () => {
+    if (isComputing) return;
     setIsComputing(true);
     setHybridKey(null);
     setActiveStep(1);
 
-    setTimeout(() => {
-      fetch("/api/pqc/handshake", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ keyType: latticeSize })
-      })
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.success) {
-            setHybridKey(data);
-            addSystemLog("INFO", "PQC_SANDBOX", "FIPS 230 hybrid ML-KEM and ECDH handshake executed in sandbox.");
-            setActiveStep(4); // Completes layout
-          }
-        })
-        .finally(() => setIsComputing(false));
+    const step2Timer = setTimeout(() => setActiveStep(2), 450);
+    const step3Timer = setTimeout(() => setActiveStep(3), 900);
+    const execTimer = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/pqc/handshake", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ keyType: latticeSize })
+        });
+        const data: HybridKeyResult = await res.json();
+        if (res.ok && data.success) {
+          setHybridKey(data);
+          addSystemLog("INFO", "PQC_SANDBOX", `FIPS 203 hybrid ${latticeSize} and ECDH handshake executed in sandbox.`);
+          setActiveStep(4);
+        } else {
+          addSystemLog("WARNING", "PQC_SANDBOX", "Hybrid handshake returned an unexpected response.");
+          setActiveStep(0);
+        }
+      } catch {
+        addSystemLog("CRITICAL", "PQC_SANDBOX", "Network failure during PQC hybrid handshake.");
+        setActiveStep(0);
+      } finally {
+        setIsComputing(false);
+      }
     }, 1200);
+
+    timersRef.current.push(step2Timer, step3Timer, execTimer);
   };
 
   const verifySignature = () => {
+    if (signStatus === "COMPUTING") return;
     setSignStatus("COMPUTING");
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       // Simulate ML-DSA-65 (Dilithium) verification using standard parameters
       const signatureHash = hashlib(docContent);
       setSignStatus(`VERIFIED: ML-DSA-65 [FIPS 204] standard validates payload signature block 0x${signatureHash.slice(0, 16)}...`);
       addSystemLog("INFO", "PQC_DSA", "Successfully validated non-repudiation ML-DSA block for lure payloads.");
     }, 800);
+    timersRef.current.push(timer);
   };
 
   function hashlib(text: string) {
@@ -52,13 +82,13 @@ export default function PQCSandbox({ addSystemLog }: PQCSandboxProps) {
       hash = (hash << 5) - hash + text.charCodeAt(i);
       hash |= 0;
     }
-    return Math.abs(hash).toString(16).toUpperCase() + "AA7E119BBD93C";
+    return Math.abs(hash).toString(16).toUpperCase().padStart(8, "0") + "AA7E119BBD93C";
   }
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 font-sans animate-fade-in" id="pqc-sandbox-root">
       {/* LEFT PANEL: Handshake Configuration and Step-by-Step Interactive Workflow */}
-      <div className="bg-[#0a0a0a] border border-white/10 p-5 rounded-lg h-fit space-y-4" id="pqc-parameters font-mono">
+      <div className="bg-[#0a0a0a] border border-white/10 p-5 rounded-lg h-fit space-y-4 font-mono" id="pqc-parameters">
         <h2 className="text-xs font-mono font-bold text-brand-orange tracking-widest flex items-center gap-2 border-b border-white/10 pb-3 uppercase">
           <Key className="w-4.5 h-4.5 text-brand-orange" />
           MODULE-LATTICE SCHEME
@@ -111,23 +141,23 @@ export default function PQCSandbox({ addSystemLog }: PQCSandboxProps) {
         <div className="space-y-3 pt-4 border-t border-white/10 font-mono text-[10.5px]" id="step-by-step-indicators">
           <div className="flex items-center gap-2.5">
             <div className={`w-5 h-5 rounded-full flex items-center justify-center font-bold text-[9px] ${
-              isComputing ? "bg-brand-orange/15 border border-brand-orange text-brand-orange animate-pulse" : hybridKey ? "bg-brand-orange text-black font-bold" : "border border-white/10 text-white/40 bg-[#050505]"
+              isComputing && activeStep === 1 ? "bg-brand-orange/15 border border-brand-orange text-brand-orange animate-pulse" : activeStep > 1 || hybridKey ? "bg-brand-orange text-black font-bold" : "border border-white/10 text-white/40 bg-[#050505]"
             }`}>1</div>
-            <span className={isComputing ? "text-brand-orange font-bold" : "text-white/40"}>Generate Ephemeral ECDH Secret</span>
+            <span className={activeStep >= 1 || hybridKey ? "text-brand-orange font-bold" : "text-white/40"}>Generate Ephemeral ECDH Secret</span>
           </div>
 
           <div className="flex items-center gap-2.5">
             <div className={`w-5 h-5 rounded-full flex items-center justify-center font-bold text-[9px] ${
-              isComputing && activeStep === 1 ? "bg-[#050505] border border-white/10" : isComputing ? "bg-brand-orange/15 border border-brand-orange text-brand-orange animate-pulse" : hybridKey ? "bg-brand-orange text-black font-bold" : "border border-white/10 text-white/40 bg-[#050505]"
+              isComputing && activeStep === 2 ? "bg-brand-orange/15 border border-brand-orange text-brand-orange animate-pulse" : activeStep > 2 || hybridKey ? "bg-brand-orange text-black font-bold" : "border border-white/10 text-white/40 bg-[#050505]"
             }`}>2</div>
-            <span className={isComputing ? "text-brand-orange font-bold" : "text-white/40"}>ML-KEM SharedSecret Encapsulation</span>
+            <span className={activeStep >= 2 || hybridKey ? "text-brand-orange font-bold" : "text-white/40"}>ML-KEM SharedSecret Encapsulation</span>
           </div>
 
           <div className="flex items-center gap-2.5">
             <div className={`w-5 h-5 rounded-full flex items-center justify-center font-bold text-[9px] ${
-              hybridKey ? "bg-brand-orange text-black font-bold" : "border border-white/10 text-white/40 bg-[#050505]"
+              isComputing && activeStep === 3 ? "bg-brand-orange/15 border border-brand-orange text-brand-orange animate-pulse" : hybridKey ? "bg-brand-orange text-black font-bold" : "border border-white/10 text-white/40 bg-[#050505]"
             }`}>3</div>
-            <span className={hybridKey ? "text-brand-orange font-bold" : "text-white/40"}>HKDF Symmetric AES-GCM Encryption</span>
+            <span className={activeStep >= 3 || hybridKey ? "text-brand-orange font-bold" : "text-white/40"}>HKDF Symmetric AES-GCM Encryption</span>
           </div>
         </div>
       </div>
@@ -257,7 +287,8 @@ SECURITY SYSTEM BOUND: NOMINAL. DO NOT DISTRIBUTE COMPROMISED KEYSETS.
 
             <button
               onClick={verifySignature}
-              className="w-full bg-brand-orange/10 border border-brand-orange/30 text-brand-orange py-2.5 rounded font-bold hover:bg-brand-orange/20 transition text-xs flex justify-center items-center gap-1.5 cursor-pointer uppercase tracking-widest"
+              disabled={signStatus === "COMPUTING"}
+              className="w-full bg-brand-orange/10 border border-brand-orange/30 text-brand-orange py-2.5 rounded font-bold hover:bg-brand-orange/20 disabled:opacity-50 transition text-xs flex justify-center items-center gap-1.5 cursor-pointer uppercase tracking-widest"
             >
               Sign & Compute crypt signature
             </button>

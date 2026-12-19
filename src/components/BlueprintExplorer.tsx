@@ -1,14 +1,9 @@
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { 
   Folder, 
   FolderOpen, 
-  FileText, 
-  Cpu, 
   Terminal, 
   Settings, 
-  Database, 
-  Plus, 
-  RefreshCw, 
   ShieldCheck, 
   FileCode, 
   Network, 
@@ -16,7 +11,6 @@ import {
   CheckCircle2, 
   Info,
   Layers,
-  ArrowRight,
   Download
 } from "lucide-react";
 
@@ -49,7 +43,6 @@ export default function BlueprintExplorer({ addSystemLog }: BlueprintExplorerPro
   });
   const [sequenceCode, setSequenceCode] = useState("001");
   const [fileVersion, setFileVersion] = useState("v02");
-  const [composedName, setComposedName] = useState("");
   const [isCopiedName, setIsCopiedName] = useState(false);
 
   // Mnemonic hostname encoder states
@@ -57,6 +50,13 @@ export default function BlueprintExplorer({ addSystemLog }: BlueprintExplorerPro
   const [mnemonicHostname, setMnemonicHostname] = useState("vortex.ghost.watch.local");
   const [associatedWord, setAssociatedWord] = useState("vortex");
   const [isCopiedHost, setIsCopiedHost] = useState(false);
+  const copyTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  useEffect(() => {
+    return () => {
+      copyTimersRef.current.forEach(clearTimeout);
+    };
+  }, []);
 
   // Mnemonic words available in BIP39 Cryo-Vault seed
   const mnemonicVault = [
@@ -336,24 +336,15 @@ export default function BlueprintExplorer({ addSystemLog }: BlueprintExplorerPro
     );
   };
 
-  // Compose dynamic compliant file name
-  const updateComposedName = () => {
-    const output = `${projectCode.toUpperCase()}_${customDate}_${sequenceCode}_${fileVersion.toLowerCase()}.pqc`;
-    setComposedName(output);
-    return output;
-  };
-
-  useState(() => {
-    updateComposedName();
-  });
+  // Derived ISO-compliant filename
+  const composedName = `${projectCode.toUpperCase()}_${customDate}_${sequenceCode}_${fileVersion.toLowerCase()}.pqc`;
 
   const handleComposeFileName = (e: React.FormEvent) => {
     e.preventDefault();
-    const final = updateComposedName();
     addSystemLog(
       "INFO", 
       "BLUEPRINTS", 
-      `Composed compliant sovereign filename block: ${final}`
+      `Composed compliant sovereign filename block: ${composedName}`
     );
   };
 
@@ -371,14 +362,25 @@ export default function BlueprintExplorer({ addSystemLog }: BlueprintExplorerPro
     );
   };
 
-  const copyToClipboard = (text: string, type: "name" | "host") => {
-    navigator.clipboard.writeText(text);
+  const copyToClipboard = async (text: string, type: "name" | "host") => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+    }
     if (type === "name") {
       setIsCopiedName(true);
-      setTimeout(() => setIsCopiedName(false), 2000);
+      copyTimersRef.current.push(setTimeout(() => setIsCopiedName(false), 2000));
     } else {
       setIsCopiedHost(true);
-      setTimeout(() => setIsCopiedHost(false), 2000);
+      copyTimersRef.current.push(setTimeout(() => setIsCopiedHost(false), 2000));
     }
   };
 
@@ -535,7 +537,7 @@ CERTIFIED DISPATCH COMPLIANT // AEGIS COMMAND SECURITY BUFFER APPROVED
             </div>
           ) : (
             <div className="text-white/30 text-center py-12">
-              Select an ontology node to see metrics.
+              Select a blueprint node to inspect specifications.
             </div>
           )}
         </div>
@@ -689,6 +691,7 @@ CERTIFIED SECURE CONTAINER ASSEMBLY APPROVED // AEGIS OVERWATCH ACTIVE
               <div className="flex justify-between items-center break-all gap-2">
                 <span className="text-cyan-300 font-semibold">{mnemonicHostname}</span>
                 <button
+                  type="button"
                   onClick={() => copyToClipboard(mnemonicHostname, "host")}
                   className="shrink-0 hover:text-brand-orange text-white/50 transition cursor-pointer"
                   title="Copy hostname"
@@ -698,7 +701,7 @@ CERTIFIED SECURE CONTAINER ASSEMBLY APPROVED // AEGIS OVERWATCH ACTIVE
               </div>
               <div className="text-[9px] text-white/30 leading-snug pt-1 border-t border-white/5 flex justify-between items-center">
                 <span>Associated Seed Word: <span className="text-brand-orange font-bold">{associatedWord}</span></span>
-                <span className="text-green-500 bg-green-500/5 px-1 py-0.2 rounded border border-green-500/10 font-bold uppercase text-[7.5px]">OBSTRUCTED</span>
+                <span className="text-green-500 bg-green-500/5 px-1 py-0.5 rounded border border-green-500/10 font-bold uppercase text-[7.5px]">OBSTRUCTED</span>
               </div>
             </div>
           </div>

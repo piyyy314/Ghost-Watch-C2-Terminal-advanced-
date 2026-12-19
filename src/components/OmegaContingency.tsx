@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { SystemState } from "../types";
-import { ShieldAlert, Trash2, Key, HelpCircle, FileText, CheckCircle2 } from "lucide-react";
+import { ShieldAlert, Trash2, HelpCircle, FileText, CheckCircle2 } from "lucide-react";
 
 interface OmegaContingencyProps {
   systemState: SystemState;
@@ -10,6 +10,7 @@ interface OmegaContingencyProps {
 
 export default function OmegaContingency({ systemState, sendStateUpdate, addSystemLog }: OmegaContingencyProps) {
   const [wipeConfirm, setWipeConfirm] = useState("");
+  const [wipeError, setWipeError] = useState<string | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [scrubLogs, setScrubLogs] = useState<string[]>([]);
   const [isWiping, setIsWiping] = useState(false);
@@ -19,16 +20,24 @@ export default function OmegaContingency({ systemState, sendStateUpdate, addSyst
   const [split2, setSplit2] = useState<string[]>(Array(12).fill(""));
   const [restoreError, setRestoreError] = useState<string | null>(null);
   const [restoreSuccess, setRestoreSuccess] = useState(false);
+  const restoreTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const correctSeed = "vortex neon carbon phantom nexus tactical sierra pulse zenith echo quartz cobalt cipher orbit binary flux omega hunter stealth grid shadow vertex ionic static".split(" ");
+
+  useEffect(() => {
+    return () => {
+      if (restoreTimerRef.current) clearTimeout(restoreTimerRef.current);
+    };
+  }, []);
 
   const handleWipeTrigger = (e: React.FormEvent) => {
     e.preventDefault();
     if (wipeConfirm.trim().toUpperCase() !== "WIPE") {
-      alert("Verification mismatch. Enter WIPE to commit execution.");
+      setWipeError('Verification mismatch. Enter "WIPE" to commit execution.');
       return;
     }
 
+    setWipeError(null);
     setIsWiping(true);
     setCountdown(10);
     setScrubLogs(["Initiating OMEGA CONTINGENCY protocols..."]);
@@ -59,7 +68,7 @@ export default function OmegaContingency({ systemState, sendStateUpdate, addSyst
             msg = "[WIPE] Neutralizing ML-KEM-768 and ML-DSA cryptographic session storage...";
             break;
           case 5:
-            msg = "[WIPE] Scrubbing hardware bindings registers HB-9982-AX-2026...";
+            msg = `[WIPE] Scrubbing hardware bindings registers ${systemState.hardwareBindingId}...`;
             break;
           case 4:
             msg = "[WIPE] Purging volatile memory RAM caches completely...";
@@ -81,53 +90,71 @@ export default function OmegaContingency({ systemState, sendStateUpdate, addSyst
       return () => clearTimeout(timer);
     } else {
       // Countdown complete, dispatch wipe to API
-      fetch("/api/system/wipe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" }
-      })
-        .then((res) => res.json())
-        .then((data) => {
-          // Fetch new state to update UI layout
-          fetch("/api/state")
-            .then((res) => res.json())
-            .then((serverState) => {
+      let cancelled = false;
+      (async () => {
+        try {
+          const res = await fetch("/api/system/wipe", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" }
+          });
+          if (res.ok) {
+            const stateRes = await fetch("/api/state");
+            if (!cancelled && stateRes.ok) {
+              const serverState = await stateRes.json();
               sendStateUpdate(serverState);
-              setIsWiping(false);
-              setCountdown(null);
-              setWipeConfirm("");
-            });
-        });
+            }
+          }
+        } catch {
+          if (!cancelled) {
+            addSystemLog("CRITICAL", "OMEGA_CONTINGENCY", "Network failure while dispatching Omega wipe command.");
+          }
+        } finally {
+          if (!cancelled) {
+            setIsWiping(false);
+            setCountdown(null);
+            setWipeConfirm("");
+          }
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
     }
-  }, [countdown]);
+  }, [countdown, sendStateUpdate, addSystemLog, systemState.hardwareBindingId]);
 
-  const handleRestore = (e: React.FormEvent) => {
+  const handleRestore = async (e: React.FormEvent) => {
     e.preventDefault();
     setRestoreError(null);
 
-    fetch("/api/system/restore", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ split1, split2 })
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success) {
-          setRestoreSuccess(true);
-          setRestoreError(null);
-          setTimeout(() => {
-            fetch("/api/state")
-              .then((res) => res.json())
-              .then((serverState) => {
-                sendStateUpdate(serverState);
-                setSplit1(Array(12).fill(""));
-                setSplit2(Array(12).fill(""));
-                setRestoreSuccess(false);
-              });
-          }, 1500);
-        } else {
-          setRestoreError(data.error);
-        }
+    try {
+      const res = await fetch("/api/system/restore", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ split1, split2 })
       });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setRestoreSuccess(true);
+        setRestoreError(null);
+        restoreTimerRef.current = setTimeout(async () => {
+          try {
+            const stateRes = await fetch("/api/state");
+            if (stateRes.ok) {
+              const serverState = await stateRes.json();
+              sendStateUpdate(serverState);
+            }
+          } finally {
+            setSplit1(Array(12).fill(""));
+            setSplit2(Array(12).fill(""));
+            setRestoreSuccess(false);
+          }
+        }, 1500);
+      } else {
+        setRestoreError(data.error || "Cryo-Vault verification failed.");
+      }
+    } catch {
+      setRestoreError("Network error contacting Cryo-Vault verification service.");
+    }
   };
 
   const handleAutocompleteRestoreKeys = () => {
@@ -176,6 +203,7 @@ export default function OmegaContingency({ systemState, sendStateUpdate, addSyst
           <div className="flex border border-brand-orange/15 p-2.5 rounded bg-black/40 justify-between items-center text-[10px] text-brand-orange font-bold uppercase tracking-wider">
             <span>REFERENCE MASTER KEY BACKUP SEED:</span>
             <button
+              type="button"
               onClick={handleAutocompleteRestoreKeys}
               className="bg-brand-orange/10 hover:bg-brand-orange/20 border border-brand-orange/30 text-brand-orange px-2.5 py-1 rounded transition text-[9px] cursor-pointer"
             >
@@ -277,16 +305,22 @@ export default function OmegaContingency({ systemState, sendStateUpdate, addSyst
               <strong>SAFETY DESTRUCT GAP:</strong> Executing Omega Contingency immediately locks this terminal, purges temporary credentials, wipes standard directories, and flags core assets. Archive restoral is only permitted using geographic physical paper recovery plates.
             </div>
 
-            <div className="space-y-2" id="form-wipe-verify text-[10.5px]">
+            <div className="space-y-2 text-[10.5px]" id="form-wipe-verify">
               <label className="text-white/40 block font-bold text-[9px] uppercase tracking-wider">VERIFY TERMINATION INTENT (TYPE "WIPE")</label>
               <input
                 type="text"
                 value={wipeConfirm}
-                onChange={(e) => setWipeConfirm(e.target.value)}
+                onChange={(e) => {
+                  setWipeConfirm(e.target.value);
+                  if (wipeError) setWipeError(null);
+                }}
                 placeholder="TYPE WIPE HERE"
                 className="w-full bg-[#050505] border border-red-900/40 rounded p-2.5 text-red-500 focus:outline-none focus:border-red-500 text-[11px] uppercase placeholder-red-950 font-bold"
                 required
               />
+              {wipeError && (
+                <p className="text-red-400 text-[10px] font-bold tracking-wide">{wipeError}</p>
+              )}
             </div>
 
             <button

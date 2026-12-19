@@ -1,16 +1,13 @@
 import express from "express";
 import path from "path";
-import { fileURLToPath } from "url";
-import { createServer as createViteServer } from "vite";
-import dns from "dns";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+import crypto from "crypto";
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json());
+
+let lureSequenceCounter = 3;
 
 // In-Memory Database for Ghost-Watch Operations
 const state = {
@@ -77,12 +74,15 @@ const state = {
 };
 
 // Helper for adding Logs
-function addLog(level: string, source: string, message: string) {
+const VALID_LOG_LEVELS = new Set(["INFO", "WARNING", "CRITICAL", "ALERT"]);
+
+function addLog(level: string, source: string, message: string, timestamp?: string) {
+  const safeLevel = VALID_LOG_LEVELS.has(level) ? level : "INFO";
   state.logs.unshift({
-    timestamp: new Date().toISOString(),
-    level,
-    source,
-    message
+    timestamp: timestamp || new Date().toISOString(),
+    level: safeLevel,
+    source: String(source).slice(0, 48),
+    message: String(message).slice(0, 500)
   });
   if (state.logs.length > 200) {
     state.logs.pop();
@@ -96,9 +96,12 @@ app.get("/api/state", (req, res) => {
 
 // Endpoint to append system logs from client
 app.post("/api/log", (req, res) => {
-  const { level, source, message } = req.body;
-  if (level && source && message) {
-    addLog(level, source, message);
+  const { level, source, message, timestamp } = req.body || {};
+  if (typeof level === "string" && typeof source === "string" && typeof message === "string" && message.trim()) {
+    const safeTimestamp = typeof timestamp === "string" && !Number.isNaN(Date.parse(timestamp))
+      ? timestamp
+      : new Date().toISOString();
+    addLog(level, source, message, safeTimestamp);
   }
   res.json({ success: true, logs: state.logs });
 });
@@ -113,8 +116,9 @@ app.post("/api/acts/deploy", (req, res) => {
 
   const timestamp = new Date();
   const dateStr = timestamp.toISOString().slice(0, 10).replace(/-/g, "");
-  const randHex = Math.floor(Math.random() * 16777215).toString(16).padStart(6, "0").toUpperCase();
-  const lureId = `GW-LURE_${dateStr}_00${state.actsLedger.length + 1}_v02.pqc`;
+  const randHex = crypto.randomBytes(3).toString("hex").toUpperCase();
+  const seqNum = String(lureSequenceCounter++).padStart(3, "0");
+  const lureId = `GW-LURE_${dateStr}_${seqNum}_v02.pqc`;
   const dnsToken = `audit-vault-${Math.floor(Math.random() * 90) + 10}.ghost.watch.local`;
   
   const finalWatermark = customWatermark || (watermarkType === "linguistic" 
@@ -210,8 +214,8 @@ app.post("/api/acts/trigger", (req, res) => {
 
 // 4. Update CADL Escalation Levels
 app.post("/api/cadl/escalate", (req, res) => {
-  const { level } = req.body;
-  if (level < 1 || level > 5) {
+  const level = Number(req.body?.level);
+  if (!Number.isInteger(level) || level < 1 || level > 5) {
     return res.status(400).json({ error: "CADL values must run from Level 1 to 5." });
   }
 
@@ -220,7 +224,7 @@ app.post("/api/cadl/escalate", (req, res) => {
     "L1 [Monitor]: Passive gathering of 'Digital Dust'. Log telemetry and track DNS resolutions.",
     "L2 [Delay]: Injecting microsecond artificial latency layers inside packet transmissions.",
     "L3 [Reroute]: Iron Dome intercept. Intercepting core traffic, rerouting session to AETHER Honeypot.",
-    "L4 [Degrade]: Cyber warfare payload payload delivery. Transmitting corrupted, encrypted quantum clutter.",
+    "L4 [Degrade]: Cyber warfare payload delivery. Transmitting corrupted, encrypted quantum clutter.",
     "L5 [Neutralize]: Speed-of-light automated termination via session purge. Aegis Kill-Switch Armed."
   ];
 
@@ -235,6 +239,31 @@ app.post("/api/cadl/escalate", (req, res) => {
   }
 
   res.json({ success: true, level: state.cadlLevel, status: state.cadlStatus });
+});
+
+// 4b. Isolate Compromised Ontology Node
+app.post("/api/ontology/isolate", (req, res) => {
+  const { nodeId } = req.body || {};
+  if (typeof nodeId !== "string" || !nodeId.trim()) {
+    return res.status(400).json({ error: "Valid nodeId is required." });
+  }
+  if (nodeId === "Terminal-C2") {
+    return res.status(400).json({ error: "Cannot isolate primary C2 console node." });
+  }
+
+  const node = state.ontology.nodes.find((n) => n.id === nodeId);
+  if (!node) {
+    return res.status(404).json({ error: "Ontology node not found." });
+  }
+
+  node.status = "ISOLATED";
+  state.systemIntegrity = Math.min(state.systemIntegrity + 15, 100);
+  if (node.type === "Adversary" && state.activeThreats > 0) {
+    state.activeThreats = Math.max(0, state.activeThreats - 1);
+  }
+
+  addLog("CRITICAL", "CITRON_TREE", `Ontological Action executed: Isolated compromised node ${node.id} (${node.label}).`);
+  res.json({ success: true, node, systemIntegrity: state.systemIntegrity });
 });
 
 // 5. Update Cerberus Insider Profiling (revoking credentials)
@@ -256,16 +285,20 @@ app.post("/api/insiders/revoke", (req, res) => {
 
 // 6. LoRa frequency selector and jam simulation
 app.post("/api/lora/config", (req, res) => {
-  const { frequency, ewJamming } = req.body;
-  if (frequency) {
-    state.loraFrequency = parseFloat(frequency);
-    addLog("INFO", "COMMS", `RF Frequency shifted to: ${state.loraFrequency} MHz via LoRa Spread Spectrum.`);
+  const { frequency, ewJamming } = req.body || {};
+  if (frequency !== undefined) {
+    const parsedFreq = parseFloat(frequency);
+    if (!Number.isFinite(parsedFreq) || parsedFreq < 902 || parsedFreq > 928) {
+      return res.status(400).json({ error: "Frequency must be within 902.0 - 928.0 MHz." });
+    }
+    state.loraFrequency = parseFloat(parsedFreq.toFixed(2));
+    addLog("INFO", "COMMS", `RF Frequency shifted to: ${state.loraFrequency.toFixed(2)} MHz via LoRa Spread Spectrum.`);
   }
-  if (ewJamming !== undefined) {
+  if (typeof ewJamming === "boolean") {
     state.ewJamming = ewJamming;
     if (ewJamming) {
       state.systemIntegrity = Math.max(state.systemIntegrity - 30, 40);
-      addLog("WARNING", "NIGHTSHADE", "Electronic Warfare (EW) sweep detected. Jamming present in 915 MHz band.");
+      addLog("WARNING", "NIGHTSHADE", `Electronic Warfare (EW) sweep detected. Jamming present in ${state.loraFrequency.toFixed(2)} MHz band.`);
     } else {
       state.systemIntegrity = Math.min(state.systemIntegrity + 20, 100);
       addLog("INFO", "NIGHTSHADE", "Spectra clear. No active EW jamming identified.");
@@ -276,42 +309,35 @@ app.post("/api/lora/config", (req, res) => {
 
 // 7. Post-Quantum Cryptography Simulator Engine
 app.post("/api/pqc/handshake", (req, res) => {
-  const { keyType } = req.body; // e.g. "hybrid"
-  
-  const standardSeed = "vortex neon carbon phantom nexus tactical sierra pulse zenith echo quartz cobalt cipher orbit binary flux omega hunter stealth grid shadow vertex ionic static".split(" ");
-  const alicePrivate = Array.from({ length: 16 }, () => Math.floor(Math.random() * 256));
-  const bobPrivate = Array.from({ length: 16 }, () => Math.floor(Math.random() * 256));
+  const allowedSchemes = new Set(["ML-KEM-512", "ML-KEM-768", "ML-KEM-1024"]);
+  const requestedScheme = typeof req.body?.keyType === "string" && allowedSchemes.has(req.body.keyType)
+    ? req.body.keyType
+    : "ML-KEM-768";
 
-  const ecdhPublic = "04" + Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
-  const kemCiphertext = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
-  
-  // Composite Shared Secrets and HKDF
-  const combinedEntropy = ecdhPublic + kemCiphertext + standardSeed.slice(0, 4).join("");
-  const sharedSecret = crypto.subtle 
-    ? "CRYPTO_SUBTLE_AVAIL" // Placeholder for safe checking
-    : hashlib(combinedEntropy);
+  const securityBits = requestedScheme === "ML-KEM-512" ? 512 : requestedScheme === "ML-KEM-1024" ? 1024 : 768;
+  const alicePubHex = crypto.randomBytes(24).toString("hex");
+  const bobPubHex = crypto.randomBytes(24).toString("hex");
+  const ecdhPublic = "04" + crypto.randomBytes(16).toString("hex");
+  const kemCiphertext = crypto.randomBytes(16).toString("hex");
 
-  addLog("INFO", "PQC_ENGINE", `Assembled dual-mode hybrid shared secret with ML-KEM-768 & ECDH. Entropy length: 768-bit.`);
-  
+  // Composite Shared Secret derived via SHA-256 HKDF-style digest
+  const digest = crypto
+    .createHash("sha256")
+    .update(`${requestedScheme}:${ecdhPublic}:${kemCiphertext}:${alicePubHex}:${bobPubHex}`)
+    .digest("hex")
+    .toUpperCase();
+  const sharedSecret = `HKDF_SHA256_0x${digest}`;
+
+  addLog("INFO", "PQC_ENGINE", `Assembled dual-mode hybrid shared secret with ${requestedScheme} & ECDH. Entropy class: ${securityBits}-bit.`);
+
   res.json({
     success: true,
-    protocol: "ML-KEM-768 + ECDH Complex",
-    alicePubKey: "ML-KEM_PK_768_RAW_0x" + Array.from({ length: 24 }, () => Math.floor(Math.random() * 256).toString(16).padStart(2, "0")).join(""),
-    bobPubKey: "ML-KEM_PK_768_RAW_0x" + Array.from({ length: 24 }, () => Math.floor(Math.random() * 256).toString(16).padStart(2, "0")).join(""),
+    protocol: `${requestedScheme} + ECDH Hybrid`,
+    alicePubKey: `ML-KEM_PK_${securityBits}_RAW_0x${alicePubHex}`,
+    bobPubKey: `ML-KEM_PK_${securityBits}_RAW_0x${bobPubHex}`,
     sharedSec: sharedSecret
   });
 });
-
-// Helper hashing function for server
-function hashlib(text: string) {
-  let hash = 0;
-  for (let i = 0; i < text.length; i++) {
-    const char = text.charCodeAt(i);
-    hash = (hash << 5) - hash + char;
-    hash |= 0;
-  }
-  return "HKDF_SHA256_HASH_0x" + Math.abs(hash).toString(16).toUpperCase() + "FFA18A9E6C3B992D87";
-}
 
 // 8. OMEGA Contingency Trigger (simulates complete backend wipe)
 app.post("/api/system/wipe", (req, res) => {
@@ -333,11 +359,13 @@ app.post("/api/system/wipe", (req, res) => {
 
 // 9. OMEGA Cryo-Vault Restore Verification Puzzle
 app.post("/api/system/restore", (req, res) => {
-  const { split1, split2 } = req.body;
+  const { split1, split2 } = req.body || {};
   const correctSeed = "vortex neon carbon phantom nexus tactical sierra pulse zenith echo quartz cobalt cipher orbit binary flux omega hunter stealth grid shadow vertex ionic static".split(" ");
-  
-  const inputWords = [...(split1 || []), ...(split2 || [])].map(w => w.trim().toLowerCase());
-  
+
+  const safeSplit1 = Array.isArray(split1) ? split1 : [];
+  const safeSplit2 = Array.isArray(split2) ? split2 : [];
+  const inputWords = [...safeSplit1, ...safeSplit2].map((w) => String(w ?? "").trim().toLowerCase());
+
   let match = true;
   if (inputWords.length !== correctSeed.length) {
     match = false;
@@ -373,7 +401,7 @@ app.post("/api/system/restore", (req, res) => {
     state.ontology.links = [
       { source: "Terminal-C2", target: "Lure-Restored", relation: "GENERATE" }
     ];
-    
+
     addLog("INFO", "HARDWARE_BIND", "Cryo-Vault verification complete. Physical keys match exactly. Terminal online.");
     res.json({ success: true });
   } else {
@@ -385,6 +413,7 @@ app.post("/api/system/restore", (req, res) => {
 // Express server hosting static Vite client or dev mode
 async function startServer() {
   if (process.env.NODE_ENV !== "production") {
+    const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",

@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { SystemState } from "../types";
 import { 
   X, 
@@ -8,12 +8,7 @@ import {
   RefreshCw, 
   Search, 
   Terminal, 
-  Cpu, 
-  ShieldCheck, 
-  Radio, 
-  Layers,
-  FileCode,
-  SlidersHorizontal
+  ShieldCheck
 } from "lucide-react";
 
 interface SystemDiagnosticsModalProps {
@@ -35,8 +30,17 @@ export default function SystemDiagnosticsModal({
 }: SystemDiagnosticsModalProps) {
   const [copied, setCopied] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [viewMode, setViewMode] = useState<"pretty" | "raw" | "filtered">("pretty");
+  const [viewMode, setViewMode] = useState<"pretty" | "raw">("pretty");
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+    };
+  }, []);
 
   // Close on Escape key
   useEffect(() => {
@@ -108,16 +112,28 @@ export default function SystemDiagnosticsModal({
     };
   }, [systemState, uptimeSeconds, lastSyncTime]);
 
-  const jsonString = useMemo(() => {
+  const prettyJsonString = useMemo(() => {
     return JSON.stringify(diagnosticSnapshot, null, 2);
   }, [diagnosticSnapshot]);
 
+  const rawJsonString = useMemo(() => {
+    return JSON.stringify(diagnosticSnapshot);
+  }, [diagnosticSnapshot]);
+
+  const activeJsonString = viewMode === "raw" ? rawJsonString : prettyJsonString;
+
   // Filtered JSON text if searching
   const filteredContent = useMemo(() => {
-    if (!searchQuery.trim()) return jsonString;
-    const lines = jsonString.split("\n");
+    if (!searchQuery.trim()) return activeJsonString;
     const query = searchQuery.toLowerCase();
-    
+
+    if (viewMode === "raw") {
+      return rawJsonString.toLowerCase().includes(query)
+        ? rawJsonString
+        : `// No JSON entries found matching query: "${searchQuery}"\n// Clear search query to view full snapshot.`;
+    }
+
+    const lines = prettyJsonString.split("\n");
     // Include matching lines with 2 lines of context
     const matchingIndices = new Set<number>();
     lines.forEach((line, idx) => {
@@ -137,27 +153,32 @@ export default function SystemDiagnosticsModal({
       .map(i => lines[i]);
 
     return filteredLines.join("\n");
-  }, [jsonString, searchQuery]);
+  }, [activeJsonString, prettyJsonString, rawJsonString, searchQuery, viewMode]);
 
   const handleCopyJson = async () => {
-    try {
-      await navigator.clipboard.writeText(jsonString);
+    const triggerCopied = () => {
       setCopied(true);
-      setTimeout(() => setCopied(false), 2200);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2200);
+    };
+    try {
+      await navigator.clipboard.writeText(activeJsonString);
+      triggerCopied();
     } catch {
       const textarea = document.createElement("textarea");
-      textarea.value = jsonString;
+      textarea.value = activeJsonString;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
       document.body.appendChild(textarea);
       textarea.select();
       document.execCommand("copy");
       document.body.removeChild(textarea);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2200);
+      triggerCopied();
     }
   };
 
   const handleDownload = () => {
-    const blob = new Blob([jsonString], { type: "application/json" });
+    const blob = new Blob([activeJsonString], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -172,7 +193,8 @@ export default function SystemDiagnosticsModal({
     if (onRefresh) {
       setIsRefreshing(true);
       onRefresh();
-      setTimeout(() => setIsRefreshing(false), 800);
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+      refreshTimerRef.current = setTimeout(() => setIsRefreshing(false), 800);
     }
   };
 
@@ -204,7 +226,7 @@ export default function SystemDiagnosticsModal({
                 <span className="text-[10px] text-brand-orange tracking-widest uppercase font-bold">
                   DIAGNOSTICS AUDIT CONSOLE
                 </span>
-                <span className="px-1.5 py-0.2 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[9px] rounded font-bold">
+                <span className="px-1.5 py-0.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[9px] rounded font-bold">
                   ACTIVE SYNC
                 </span>
               </div>
@@ -274,15 +296,19 @@ export default function SystemDiagnosticsModal({
           </div>
           <div className="flex flex-col">
             <span className="text-white/40 uppercase">Integrity</span>
-            <span className="text-emerald-400 font-bold">{systemState.systemIntegrity}%</span>
+            <span className={`font-bold ${systemState.systemIntegrity > 60 ? "text-emerald-400" : "text-red-400"}`}>
+              {systemState.systemIntegrity}%
+            </span>
           </div>
-          <div className="flex flex-col">
+          <div className="flex flex-col min-w-0">
             <span className="text-white/40 uppercase">CADL Level</span>
-            <span className="text-white font-bold">{systemState.cadlLevel} ({systemState.cadlStatus})</span>
+            <span className="text-white font-bold truncate" title={systemState.cadlStatus}>
+              L{systemState.cadlLevel} ({systemState.cadlStatus.split(":")[0]})
+            </span>
           </div>
           <div className="flex flex-col">
             <span className="text-white/40 uppercase">LoRa Uplink</span>
-            <span className="text-white font-bold">{systemState.loraFrequency} MHz</span>
+            <span className="text-white font-bold">{systemState.loraFrequency.toFixed(2)} MHz</span>
           </div>
           <div className="flex flex-col">
             <span className="text-white/40 uppercase">Canary Traps</span>
@@ -340,15 +366,15 @@ export default function SystemDiagnosticsModal({
             </button>
             <div className="h-3 w-px bg-white/10"></div>
             <span className="text-white/30 text-[9.5px]">
-              {diagnosticSnapshot.commandAndTelemetryLogs.totalLogsBuffered} records • {jsonString.length.toLocaleString()} bytes
+              {diagnosticSnapshot.commandAndTelemetryLogs.totalLogsBuffered} records • {activeJsonString.length.toLocaleString()} bytes
             </span>
           </div>
         </div>
 
         {/* JSON CODE VIEWER */}
         <div className="flex-1 overflow-auto p-4 bg-[#050507] text-[11px] leading-relaxed selection:bg-brand-orange/30">
-          <pre className="text-white/80 font-mono whitespace-pre overflow-x-auto tab-4">
-            <code>{searchQuery ? filteredContent : jsonString}</code>
+          <pre className={`text-white/80 font-mono ${viewMode === "raw" ? "whitespace-pre-wrap break-all" : "whitespace-pre overflow-x-auto"}`}>
+            <code>{searchQuery ? filteredContent : activeJsonString}</code>
           </pre>
         </div>
 

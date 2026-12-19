@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { SystemState, OntologyNode } from "../types";
-import { Network, Tag, Shield, Terminal, ShieldAlert, Cpu, AlertTriangle, ExternalLink, Download } from "lucide-react";
+import { Network, Tag, ShieldAlert, Cpu, Download } from "lucide-react";
 
 interface OntologyMapProps {
   systemState: SystemState;
@@ -25,54 +25,76 @@ export default function OntologyMap({ systemState, sendStateUpdate, addSystemLog
     addSystemLog("INFO", "DOWNLOADER", "Downloaded integrated Palantir Ontology relationship schema coordinates.");
   };
 
-  // Simple layout positions deterministic by node type to avoid layout library bloat
+  const [isIsolating, setIsIsolating] = useState(false);
+
+  // Deterministic per-type layout kept strictly inside the 700x400 SVG viewport
+  const lures = systemState.ontology.nodes.filter((n) => n.type === "Lure");
+  const hosts = systemState.ontology.nodes.filter((n) => n.type === "Host");
+  const adversaries = systemState.ontology.nodes.filter((n) => n.type === "Adversary");
+
   const calculatedNodes = systemState.ontology.nodes.map((node, index) => {
     let x = 350;
     let y = 200;
 
-    if (node.id === "Terminal-C2") {
+    if (node.id === "Terminal-C2" || node.type === "Terminal") {
       x = 350;
       y = 200;
     } else if (node.type === "Lure") {
-      const angle = (index * 2 * Math.PI) / 5 - Math.PI / 2;
-      x = 350 + 160 * Math.cos(angle);
-      y = 200 + 120 * Math.sin(angle);
+      const lureIdx = Math.max(0, lures.findIndex((n) => n.id === node.id));
+      const count = Math.max(lures.length, 1);
+      const angle = (lureIdx * 2 * Math.PI) / Math.max(count, 3) - Math.PI / 2;
+      x = 350 + 135 * Math.cos(angle);
+      y = 200 + 115 * Math.sin(angle);
     } else if (node.type === "Host") {
-      x = 100 + (index * 40);
-      y = 100 + (index * 80);
+      const hostIdx = Math.max(0, hosts.findIndex((n) => n.id === node.id));
+      const stepY = 240 / Math.max(hosts.length, 1);
+      x = 125;
+      y = 140 + hostIdx * stepY;
     } else if (node.type === "Adversary") {
-      x = 600;
-      y = 150 + (index * 90);
+      const advIdx = Math.max(0, adversaries.findIndex((n) => n.id === node.id));
+      const stepY = 240 / Math.max(adversaries.length, 1);
+      x = 585;
+      y = 100 + advIdx * stepY;
     } else {
       x = 180 + (index * 70);
       y = 320;
     }
 
-    return { ...node, x, y };
+    return {
+      ...node,
+      x: Math.min(640, Math.max(70, x)),
+      y: Math.min(365, Math.max(45, y))
+    };
   });
 
   const getSelectedNode = (): (OntologyNode & { x: number; y: number }) | undefined => {
     return calculatedNodes.find((n) => n.id === selectedNodeId);
   };
 
-  const handleIsolateServer = (nodeId: string) => {
-    addSystemLog("CRITICAL", "CITRON_TREE", `Ontological Action executed: Isolate Compromised Server for node ID: ${nodeId}`);
-    
-    // Update node status
-    const newNodes = systemState.ontology.nodes.map((n) => {
-      if (n.id === nodeId) {
-        return { ...n, status: "ISOLATED" };
+  const handleIsolateServer = async (nodeId: string) => {
+    if (isIsolating) return;
+    setIsIsolating(true);
+    try {
+      const res = await fetch("/api/ontology/isolate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nodeId })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        const stateRes = await fetch("/api/state");
+        if (stateRes.ok) {
+          const serverState = await stateRes.json();
+          sendStateUpdate(serverState);
+        }
+      } else {
+        addSystemLog("WARNING", "CITRON_TREE", data.error || `Failed to isolate node ${nodeId}.`);
       }
-      return n;
-    });
-
-    sendStateUpdate({
-      systemIntegrity: Math.min(systemState.systemIntegrity + 15, 100),
-      ontology: {
-        ...systemState.ontology,
-        nodes: newNodes
-      }
-    });
+    } catch {
+      addSystemLog("CRITICAL", "CITRON_TREE", `Network error while isolating node ${nodeId}.`);
+    } finally {
+      setIsIsolating(false);
+    }
   };
 
   const selectedNode = getSelectedNode();
@@ -280,10 +302,11 @@ export default function OntologyMap({ systemState, sendStateUpdate, addSystemLog
                 {selectedNode.id !== "Terminal-C2" && selectedNode.status !== "ISOLATED" ? (
                   <button
                     onClick={() => handleIsolateServer(selectedNode.id)}
-                    className="w-full bg-red-950/20 border border-red-500/30 text-red-500 py-2 rounded text-center text-[10.5px] font-bold hover:bg-red-500/35 transition cursor-pointer flex items-center justify-center gap-1.5 uppercase tracking-wider font-mono"
+                    disabled={isIsolating}
+                    className="w-full bg-red-950/20 border border-red-500/30 text-red-500 py-2 rounded text-center text-[10.5px] font-bold hover:bg-red-500/35 disabled:opacity-50 transition cursor-pointer flex items-center justify-center gap-1.5 uppercase tracking-wider font-mono"
                   >
                     <ShieldAlert className="w-4 h-4 text-red-500" />
-                    ISOLATE COMPROMISED NODE
+                    {isIsolating ? "ISOLATING NODE..." : "ISOLATE COMPROMISED NODE"}
                   </button>
                 ) : selectedNode.status === "ISOLATED" ? (
                   <div className="bg-red-500/10 border border-red-500/20 text-red-400 p-2.5 text-center rounded text-[10px] font-bold uppercase tracking-wide">

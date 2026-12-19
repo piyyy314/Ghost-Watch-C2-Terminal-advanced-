@@ -1,7 +1,6 @@
-import { useState, useEffect, useCallback, type MouseEvent } from "react";
-import { SystemState } from "./types";
+import { useState, useEffect, useCallback, useRef, type MouseEvent } from "react";
+import { CommandLog, SystemState } from "./types";
 import { 
-  Shield, 
   Terminal, 
   Cpu, 
   Settings, 
@@ -10,8 +9,6 @@ import {
   Radio, 
   Network, 
   UserCheck, 
-  Lock, 
-  AlertTriangle,
   Folder,
   ShieldAlert,
   Crosshair,
@@ -42,38 +39,16 @@ export default function App() {
   const [lastSyncTime, setLastSyncTime] = useState<string>(new Date().toISOString().replace('T', ' ').substring(0, 19) + ' UTC');
   const [copiedHardwareId, setCopiedHardwareId] = useState<boolean>(false);
   const [showDiagnosticsModal, setShowDiagnosticsModal] = useState<boolean>(false);
-
-  // Copy hardware ID with fallback
-  const handleCopyHardwareId = async (e?: MouseEvent) => {
-    if (e) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-    if (!systemState?.hardwareBindingId) return;
-    try {
-      await navigator.clipboard.writeText(systemState.hardwareBindingId);
-      setCopiedHardwareId(true);
-      addSystemLog("INFO", "CLIPBOARD", `Copied Hardware ID [${systemState.hardwareBindingId}] to clipboard`);
-      setTimeout(() => setCopiedHardwareId(false), 2400);
-    } catch {
-      const textArea = document.createElement("textarea");
-      textArea.value = systemState.hardwareBindingId;
-      document.body.appendChild(textArea);
-      textArea.select();
-      document.execCommand("copy");
-      document.body.removeChild(textArea);
-      setCopiedHardwareId(true);
-      addSystemLog("INFO", "CLIPBOARD", `Copied Hardware ID [${systemState.hardwareBindingId}] to clipboard`);
-      setTimeout(() => setCopiedHardwareId(false), 2400);
-    }
-  };
+  const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => {
       setUptimeSeconds((prev) => prev + 1);
-      setLastSyncTime(new Date().toISOString().replace('T', ' ').substring(0, 19) + ' UTC');
     }, 1000);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+    };
   }, []);
 
   const formatUptime = (secs: number) => {
@@ -84,6 +59,64 @@ export default function App() {
     return `${d}d ${h.toString().padStart(2, '0')}h ${m.toString().padStart(2, '0')}m ${s.toString().padStart(2, '0')}s`;
   };
 
+  // Log injector for local client visual notifications (sends shared timestamp so server sync deduplicates cleanly)
+  const addSystemLog = useCallback((level: string, source: string, message: string) => {
+    const timestamp = new Date().toISOString();
+    const validLevel: CommandLog["level"] =
+      level === "WARNING" || level === "CRITICAL" || level === "ALERT" ? level : "INFO";
+
+    fetch("/api/log", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ level: validLevel, source, message, timestamp })
+    }).catch(() => {});
+
+    setSystemState((prev) => {
+      if (!prev) return null;
+      const newLogs: CommandLog[] = [
+        {
+          timestamp,
+          level: validLevel,
+          source,
+          message
+        },
+        ...prev.logs
+      ];
+      return { ...prev, logs: newLogs.slice(0, 100) };
+    });
+  }, []);
+
+  // Copy hardware ID with fallback
+  const handleCopyHardwareId = async (e?: MouseEvent) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    if (!systemState?.hardwareBindingId) return;
+
+    const triggerFeedback = () => {
+      setCopiedHardwareId(true);
+      addSystemLog("INFO", "CLIPBOARD", `Copied Hardware ID [${systemState.hardwareBindingId}] to clipboard`);
+      if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+      copyTimeoutRef.current = setTimeout(() => setCopiedHardwareId(false), 2400);
+    };
+
+    try {
+      await navigator.clipboard.writeText(systemState.hardwareBindingId);
+      triggerFeedback();
+    } catch {
+      const textArea = document.createElement("textarea");
+      textArea.value = systemState.hardwareBindingId;
+      textArea.style.position = "fixed";
+      textArea.style.opacity = "0";
+      document.body.appendChild(textArea);
+      textArea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textArea);
+      triggerFeedback();
+    }
+  };
+
   // Sync state function from backend server
   const syncState = useCallback(() => {
     fetch("/api/state")
@@ -92,10 +125,11 @@ export default function App() {
         return res.json();
       })
       .then((data: SystemState) => {
+        setLastSyncTime(new Date().toISOString().replace('T', ' ').substring(0, 19) + ' UTC');
         setSystemState((prev) => {
           if (!prev) return data;
-          const existingKeys = new Set(data.logs.map((l) => l.timestamp + l.message));
-          const uniqueLocal = prev.logs.filter((l) => !existingKeys.has(l.timestamp + l.message));
+          const existingKeys = new Set(data.logs.map((l) => `${l.timestamp}|${l.source}|${l.message}`));
+          const uniqueLocal = prev.logs.filter((l) => !existingKeys.has(`${l.timestamp}|${l.source}|${l.message}`));
           const mergedLogs = [...uniqueLocal, ...data.logs].slice(0, 100);
           return { ...data, logs: mergedLogs };
         });
@@ -114,33 +148,10 @@ export default function App() {
   }, [syncState]);
 
   // Handle local state updates from children and immediately sync back
-  const handleStateUpdate = (updatedFields: Partial<SystemState>) => {
+  const handleStateUpdate = useCallback((updatedFields: Partial<SystemState>) => {
     setSystemState((prev) => {
       if (!prev) return null;
       return { ...prev, ...updatedFields };
-    });
-  };
-
-  // Log injector for local client visual notifications
-  const addSystemLog = useCallback((level: string, source: string, message: string) => {
-    fetch("/api/log", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ level, source, message })
-    }).catch(() => {});
-
-    setSystemState((prev) => {
-      if (!prev) return null;
-      const newLogs = [
-        {
-          timestamp: new Date().toISOString(),
-          level,
-          source,
-          message
-        } as any,
-        ...prev.logs
-      ];
-      return { ...prev, logs: newLogs.slice(0, 100) };
     });
   }, []);
 
@@ -190,7 +201,7 @@ export default function App() {
               >
                 <span>Hardware ID: {systemState.hardwareBindingId}</span>
                 {copiedHardwareId ? (
-                  <span className="text-emerald-400 font-bold flex items-center gap-1 text-[9px] bg-emerald-950/80 border border-emerald-500/50 px-1.5 py-0.2 rounded ml-0.5 animate-fadeIn">
+                  <span className="text-emerald-400 font-bold flex items-center gap-1 text-[9px] bg-emerald-950/80 border border-emerald-500/50 px-1.5 py-0.5 rounded ml-0.5 animate-fadeIn">
                     <Check className="w-2.5 h-2.5 text-emerald-400" />
                     Copied!
                   </span>
@@ -280,14 +291,30 @@ export default function App() {
 
           <div className="flex flex-col text-right">
             <span className="text-[9px] text-white/40">C2 Frequency</span>
-            <span className="text-white font-bold">{systemState.loraFrequency} MHz</span>
+            <span className="text-white font-bold">{systemState.loraFrequency.toFixed(2)} MHz</span>
           </div>
 
           <div className="h-6 w-px bg-white/10"></div>
 
-          <div className="flex items-center gap-2 bg-brand-orange/5 border border-brand-orange/15 px-2.5 py-1 rounded">
-            <div className="w-2 h-2 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)]"></div>
-            <span className="text-green-500 font-extrabold tracking-wider text-[9.5px]">ACTIVE PROTOCOL</span>
+          <div className={`flex items-center gap-2 px-2.5 py-1 rounded border ${
+            isLocked
+              ? "bg-red-500/10 border-red-500/30"
+              : systemState.activeThreats > 0
+              ? "bg-brand-orange/10 border-brand-orange/30"
+              : "bg-brand-orange/5 border-brand-orange/15"
+          }`}>
+            <div className={`w-2 h-2 rounded-full ${
+              isLocked
+                ? "bg-red-500 animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.7)]"
+                : systemState.activeThreats > 0
+                ? "bg-brand-orange animate-pulse shadow-[0_0_8px_rgba(242,125,38,0.7)]"
+                : "bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)]"
+            }`}></div>
+            <span className={`font-extrabold tracking-wider text-[9.5px] ${
+              isLocked ? "text-red-400" : systemState.activeThreats > 0 ? "text-brand-orange" : "text-green-500"
+            }`}>
+              {isLocked ? "OMEGA LOCKOUT" : systemState.activeThreats > 0 ? `ALERT (${systemState.activeThreats})` : "ACTIVE PROTOCOL"}
+            </span>
           </div>
         </div>
       </header>
@@ -437,8 +464,10 @@ export default function App() {
           <span>CRYPTO-AGILITY: HYBRID MODE</span>
         </div>
         <div className="flex justify-center items-center gap-4">
-          <span>NIGHTSHADE EMS STATUS: NOMINAL</span>
-          <span className="text-green-500/50 uppercase">UPLINK {systemState.loraFrequency} MHZ</span>
+          <span className={systemState.ewJamming ? "text-red-400 font-bold" : ""}>
+            NIGHTSHADE EMS STATUS: {systemState.ewJamming ? "EW JAMMING" : "NOMINAL"}
+          </span>
+          <span className="text-green-500/50 uppercase">UPLINK {systemState.loraFrequency.toFixed(2)} MHZ</span>
         </div>
       </footer>
 

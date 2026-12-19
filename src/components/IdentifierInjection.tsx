@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { SystemState, ActsLure } from "../types";
-import { Database, PlusCircle, Globe, Shield, RefreshCw, Key, HelpCircle, FileText, Download, DownloadCloud } from "lucide-react";
+import { Database, PlusCircle, Globe, Shield, RefreshCw, Key, FileText, Download } from "lucide-react";
 
 interface IdentifierInjectionProps {
   systemState: SystemState;
@@ -58,74 +58,76 @@ SECURITY NOTICE: DO NOT CLASSIFY AS PUBLIC DOCUMENT. ACTIVE SENSOR TRACK.
   const [customWatermark, setCustomWatermark] = useState("");
   const [useSteganography, setUseSteganography] = useState(false);
   const [isDeploying, setIsDeploying] = useState(false);
+  const [triggeringId, setTriggeringId] = useState<string | null>(null);
   const [simulationIp, setSimulationIp] = useState("");
 
-  const handleDeployLure = (e: React.FormEvent) => {
+  const handleDeployLure = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!target.trim()) return;
+    if (!target.trim() || isDeploying) return;
 
     setIsDeploying(true);
 
-    const postData = {
-      target,
-      watermarkType,
-      customWatermark,
-      useSteganography
-    };
-
-    fetch("/api/acts/deploy", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(postData)
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success) {
-          // Refresh state from server
-          fetch("/api/state")
-            .then((res) => res.json())
-            .then((serverState) => {
-              sendStateUpdate(serverState);
-              addSystemLog("INFO", "ACTS", `FIPS 204 Lure Document deployed correctly for target: ${target}`);
-              setTarget("");
-              setCustomWatermark("");
-              setUseSteganography(false);
-            });
+    try {
+      const res = await fetch("/api/acts/deploy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          target: target.trim(),
+          watermarkType,
+          customWatermark: customWatermark.trim(),
+          useSteganography
+        })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        const stateRes = await fetch("/api/state");
+        if (stateRes.ok) {
+          const serverState = await stateRes.json();
+          sendStateUpdate(serverState);
         }
-      })
-      .finally(() => setIsDeploying(false));
+        setTarget("");
+        setCustomWatermark("");
+        setUseSteganography(false);
+      } else {
+        addSystemLog("WARNING", "ACTS", data.error || "Failed to deploy canary lure.");
+      }
+    } catch {
+      addSystemLog("CRITICAL", "ACTS", "Network failure communicating with ACTS deployment backend.");
+    } finally {
+      setIsDeploying(false);
+    }
   };
 
-  const handleSimulateTrigger = (lureId: string) => {
-    const adversaryIp = simulationIp || `198.51.100.${Math.floor(Math.random() * 254) + 1}`;
-    
-    addSystemLog("WARNING", "DNS_CANARY", `Out-of-band resolution beacon triggered on lure ID: ${lureId}`);
+  const handleSimulateTrigger = async (lureId: string) => {
+    if (triggeringId) return;
+    setTriggeringId(lureId);
+    const adversaryIp = simulationIp.trim() || `198.51.100.${Math.floor(Math.random() * 254) + 1}`;
 
-    fetch("/api/acts/trigger", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ lureId, adversaryIp })
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success) {
-          // Immediately escalate the CADL state
-          const newLevel = Math.min(systemState.cadlLevel + 1, 5);
-          fetch("/api/cadl/escalate", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ level: newLevel })
-          })
-            .then((res) => res.json())
-            .then(() => {
-              fetch("/api/state")
-                .then((res) => res.json())
-                .then((serverState) => {
-                  sendStateUpdate(serverState);
-                });
-            });
-        }
+    try {
+      const res = await fetch("/api/acts/trigger", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lureId, adversaryIp })
       });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        const newLevel = Math.min(systemState.cadlLevel + 1, 5);
+        await fetch("/api/cadl/escalate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ level: newLevel })
+        });
+        const stateRes = await fetch("/api/state");
+        if (stateRes.ok) {
+          const serverState = await stateRes.json();
+          sendStateUpdate(serverState);
+        }
+      }
+    } catch {
+      addSystemLog("CRITICAL", "DNS_CANARY", `Failed to trigger simulation for lure ${lureId}.`);
+    } finally {
+      setTriggeringId(null);
+    }
   };
 
   return (
@@ -317,7 +319,7 @@ SECURITY NOTICE: DO NOT CLASSIFY AS PUBLIC DOCUMENT. ACTIVE SENSOR TRACK.
 
                     <div className="flex items-start gap-3">
                       <FileText className={`w-5 h-5 shrink-0 mt-0.5 ${lure.status === "TRIGGERED" ? "text-red-400" : "text-brand-orange"}`} />
-                      <div className="space-y-1.5 w-full pr-16 bg">
+                      <div className="space-y-1.5 w-full pr-16">
                         <div className={`font-bold tracking-wider text-sm ${lure.status === "TRIGGERED" ? "text-red-300" : "text-brand-orange"}`}>
                           {lure.id}
                         </div>
@@ -359,10 +361,11 @@ SECURITY NOTICE: DO NOT CLASSIFY AS PUBLIC DOCUMENT. ACTIVE SENSOR TRACK.
                       {lure.status !== "TRIGGERED" && (
                         <button
                           type="button"
+                          disabled={triggeringId !== null}
                           onClick={() => handleSimulateTrigger(lure.id)}
-                          className="text-[10px] bg-red-500/10 border border-red-500/30 text-red-400 font-bold px-3 py-1 rounded hover:bg-red-500/20 transition cursor-pointer uppercase tracking-wider font-mono shrink-0"
+                          className="text-[10px] bg-red-500/10 border border-red-500/30 text-red-400 font-bold px-3 py-1 rounded hover:bg-red-500/20 disabled:opacity-50 transition cursor-pointer uppercase tracking-wider font-mono shrink-0"
                         >
-                          Simulate DNS Intercept
+                          {triggeringId === lure.id ? "Triggering..." : "Simulate DNS Intercept"}
                         </button>
                       )}
                     </div>

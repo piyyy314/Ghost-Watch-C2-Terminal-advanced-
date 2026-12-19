@@ -18,6 +18,22 @@
   background-size: 20px 20px;
 }
 
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in,
+.animate-fadeIn {
+  animation: fadeIn 0.2s ease-out both;
+}
+
 /* Elegant scrollbar styling */
 ::-webkit-scrollbar {
   width: 5px;

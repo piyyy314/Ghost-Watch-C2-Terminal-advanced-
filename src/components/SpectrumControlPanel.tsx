@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { SystemState } from "../types";
-import { Radio, ShieldAlert, Cpu, Heart, CheckCircle2, Activity, Play, Zap, Download } from "lucide-react";
+import { Radio, Activity, Zap, Download } from "lucide-react";
 
 interface SpectrumControlPanelProps {
   systemState: SystemState;
@@ -9,8 +9,15 @@ interface SpectrumControlPanelProps {
 }
 
 export default function SpectrumControlPanel({ systemState, sendStateUpdate, addSystemLog }: SpectrumControlPanelProps) {
-  const [selectedFreq, setSelectedFreq] = useState(systemState.loraFrequency);
   const [isHopping, setIsHopping] = useState(false);
+  const [isTogglingJam, setIsTogglingJam] = useState(false);
+  const hopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (hopTimerRef.current) clearTimeout(hopTimerRef.current);
+    };
+  }, []);
 
   const handleDownloadRFProfile = () => {
     const textContent = `========================================================================
@@ -47,67 +54,75 @@ RESTRICTED FOR INTERNAL TRANSMISSION AND TIER DEFENSE OVERWATCH ONLY
   };
 
   const handleHopFrequency = () => {
+    if (isHopping) return;
     setIsHopping(true);
-    // Generate a random frequency in the 915 MHz band typical for LoRa
+    // Generate a random frequency in the 902-928 MHz ISM band typical for LoRa
     const randomized = parseFloat((902 + Math.random() * 26).toFixed(2));
-    
-    setTimeout(() => {
-      fetch("/api/lora/config", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ frequency: randomized })
-      })
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.success) {
-            setSelectedFreq(randomized);
-            fetch("/api/state")
-              .then((res) => res.json())
-              .then((serverState) => {
-                sendStateUpdate(serverState);
-                addSystemLog("INFO", "NIGHTSHADE", `Spectrum hopping completed successfully. Active carrier: ${randomized} MHz`);
-              });
+
+    hopTimerRef.current = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/lora/config", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ frequency: randomized })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          const stateRes = await fetch("/api/state");
+          if (stateRes.ok) {
+            const serverState = await stateRes.json();
+            sendStateUpdate(serverState);
           }
-        })
-        .finally(() => setIsHopping(false));
+        }
+      } catch {
+        addSystemLog("CRITICAL", "NIGHTSHADE", "Failed to shift LoRa carrier frequency.");
+      } finally {
+        setIsHopping(false);
+      }
     }, 1000);
   };
 
-  const handleToggleJamming = () => {
+  const handleToggleJamming = async () => {
+    if (isTogglingJam) return;
+    setIsTogglingJam(true);
     const nextJamming = !systemState.ewJamming;
-    
-    fetch("/api/lora/config", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ewJamming: nextJamming })
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success) {
-          fetch("/api/state")
-            .then((res) => res.json())
-            .then((serverState) => {
-              sendStateUpdate(serverState);
-              addSystemLog("INFO", "NIGHTSHADE", `RF jamming override set to ${nextJamming ? "ENABLED" : "DISABLED"}`);
-            });
-        }
+
+    try {
+      const res = await fetch("/api/lora/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ewJamming: nextJamming })
       });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        const stateRes = await fetch("/api/state");
+        if (stateRes.ok) {
+          const serverState = await stateRes.json();
+          sendStateUpdate(serverState);
+        }
+      }
+    } catch {
+      addSystemLog("CRITICAL", "NIGHTSHADE", "Failed to toggle EW jamming override.");
+    } finally {
+      setIsTogglingJam(false);
+    }
   };
 
-  // Generate SVG wave curves depending on state parameters
-  const getWavePath = () => {
-    let heightMultiplier = systemState.ewJamming ? 35 : 12;
-    let periodDivisor = systemState.ewJamming ? 4 : 12;
-    
-    let path = `M 0 50`;
+  // Generate deterministic SVG wave curves derived from current RF carrier & EW jamming state
+  const wavePath = useMemo(() => {
+    const heightMultiplier = systemState.ewJamming ? 32 : 12;
+    const periodDivisor = systemState.ewJamming ? 4 : 12;
+    const phaseOffset = (systemState.loraFrequency - 902) * 0.75;
+
+    let path = "M 0 60";
     for (let x = 0; x <= 700; x += 10) {
-      const angle = (x * Math.PI) / (periodDivisor * 10);
-      const noise = systemState.ewJamming ? (Math.random() - 0.5) * 15 : 0;
-      const y = 50 + Math.sin(angle) * heightMultiplier + noise;
-      path += ` L ${x} ${y}`;
+      const angle = (x * Math.PI) / (periodDivisor * 10) + phaseOffset;
+      const noise = systemState.ewJamming ? Math.sin(x * 0.43 + phaseOffset) * 11 + Math.cos(x * 0.19) * 6 : 0;
+      const y = 60 + Math.sin(angle) * heightMultiplier + noise;
+      path += ` L ${x} ${y.toFixed(1)}`;
     }
     return path;
-  };
+  }, [systemState.ewJamming, systemState.loraFrequency]);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 font-sans animate-fade-in" id="spectrum-root">
@@ -122,7 +137,7 @@ RESTRICTED FOR INTERNAL TRANSMISSION AND TIER DEFENSE OVERWATCH ONLY
           <div className="space-y-2">
             <span className="text-white/30 text-[9px] uppercase font-bold tracking-wider">ACTIVE FREQUENCY SPREAD</span>
             <div className="bg-[#050505] border border-white/10 p-3 rounded font-bold text-center text-sm text-brand-orange tracking-widest">
-              {systemState.loraFrequency} MHz
+              {systemState.loraFrequency.toFixed(2)} MHz
             </div>
             <span className="text-[10px] text-white/30 leading-snug font-sans mt-1.5 block">Operating scope: 902.0 MHz to 928.0 MHz (Sub-GHz LPWAN spectrum)</span>
           </div>
@@ -131,7 +146,7 @@ RESTRICTED FOR INTERNAL TRANSMISSION AND TIER DEFENSE OVERWATCH ONLY
             <button
               onClick={handleHopFrequency}
               disabled={isHopping}
-              className="w-full bg-brand-orange/10 border border-brand-orange/30 text-brand-orange py-2.5 rounded font-bold hover:bg-brand-orange/20 active:bg-brand-orange/30 transition text-xs flex justify-center items-center gap-1.5 cursor-pointer uppercase tracking-widest"
+              className="w-full bg-brand-orange/10 border border-brand-orange/30 text-brand-orange py-2.5 rounded font-bold hover:bg-brand-orange/20 active:bg-brand-orange/30 disabled:opacity-50 transition text-xs flex justify-center items-center gap-1.5 cursor-pointer uppercase tracking-widest"
             >
               {isHopping ? (
                 <>
@@ -152,13 +167,14 @@ RESTRICTED FOR INTERNAL TRANSMISSION AND TIER DEFENSE OVERWATCH ONLY
           </div>
         </div>
 
-        <div className="space-y-3 pt-4 border-t border-white/10 text-[10.5px]" id="spectrum-ew-control bg-[#0a0a0a]">
+        <div className="space-y-3 pt-4 border-t border-white/10 text-[10.5px] bg-[#0a0a0a]" id="spectrum-ew-control">
           <span className="text-[10px] text-white/30 font-bold uppercase tracking-wider block">EW ELECTRONIC DEFENSE OVERRIDE</span>
           <div className="flex items-center justify-between p-2.5 rounded bg-[#050505] border border-red-500/20">
             <span className="text-red-500 font-bold text-[9px] uppercase tracking-wide">SIMULATE ACTIVE SATELLITE RF JAMMING</span>
             <button
               onClick={handleToggleJamming}
-              className={`text-[9.5px] font-bold px-3 py-1 rounded transition cursor-pointer border ${
+              disabled={isTogglingJam}
+              className={`text-[9.5px] font-bold px-3 py-1 rounded transition cursor-pointer border disabled:opacity-50 ${
                 systemState.ewJamming 
                   ? "bg-red-500 border-red-400 text-black" 
                   : "bg-red-500/10 border-red-500/30 text-red-500 hover:bg-red-500/20"
@@ -202,7 +218,7 @@ RESTRICTED FOR INTERNAL TRANSMISSION AND TIER DEFENSE OVERWATCH ONLY
 
               {/* Fluctuating RF spectrum wave */}
               <path
-                d={getWavePath()}
+                d={wavePath}
                 fill="none"
                 stroke={systemState.ewJamming ? "#f87171" : "#F27D26"}
                 strokeWidth={1.5}
@@ -225,12 +241,12 @@ RESTRICTED FOR INTERNAL TRANSMISSION AND TIER DEFENSE OVERWATCH ONLY
             <div 
               className="absolute top-2 bg-[#050505] border px-2 py-0.5 rounded text-[8.5px] font-mono z-10 transition-all font-bold uppercase tracking-widest"
               style={{ 
-                left: `${Math.min(85, Math.max(5, ((systemState.loraFrequency - 902) / 26) * 100 - 5))}%`,
+                left: `${Math.min(80, Math.max(5, ((systemState.loraFrequency - 902) / 26) * 100 - 5))}%`,
                 borderColor: systemState.ewJamming ? "#ef4444" : "#F27D26",
                 color: systemState.ewJamming ? "#f87171" : "#F27D26"
               }}
             >
-              CARRIER {systemState.loraFrequency} MHz
+              CARRIER {systemState.loraFrequency.toFixed(2)} MHz
             </div>
           </div>
 

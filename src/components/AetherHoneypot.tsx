@@ -2,17 +2,10 @@ import React, { useState, useEffect, useRef } from "react";
 import { 
   Terminal, 
   Settings, 
-  ShieldAlert, 
   Play, 
   RefreshCw, 
   Download, 
-  CheckCircle2, 
-  Database, 
-  HelpCircle,
   Eye,
-  Trash2,
-  Lock,
-  Cpu,
   Fingerprint
 } from "lucide-react";
 
@@ -40,9 +33,15 @@ export default function AetherHoneypot({ addSystemLog }: AetherHoneypotProps) {
   const [synonymClutter, setSynonymClutter] = useState(true);
   const [decoyOS, setDecoyOS] = useState("Sovereign-Linux-C2");
   const [isInjectingBait, setIsInjectingBait] = useState(false);
-  const [isCopiedLogs, setIsCopiedLogs] = useState(false);
 
   const historyEndRef = useRef<HTMLDivElement>(null);
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  useEffect(() => {
+    return () => {
+      timersRef.current.forEach(clearTimeout);
+    };
+  }, []);
 
   useEffect(() => {
     historyEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -107,26 +106,29 @@ export default function AetherHoneypot({ addSystemLog }: AetherHoneypotProps) {
   };
 
   const handleSimulateDeceptiveAttack = () => {
+    if (isInjectingBait) return;
     setIsInjectingBait(true);
     addSystemLog("INFO", "AETHER", `Triggered deceptive intruder scan injection in honeypot container.`);
-    
-    setTimeout(() => {
+
+    const t1 = setTimeout(() => {
       const time = new Date().toLocaleTimeString();
-      setSimulatedIntruders(prev => [
+      setSimulatedIntruders((prev) => [
         `[${time}] INTRUDER_SH_EXEC: 'grep -rI "API_KEY" /var/log/' -> returned 0 matches (Deceptive isolation block)`,
         ...prev
       ].slice(0, 50));
     }, 600);
 
-    setTimeout(() => {
+    const t2 = setTimeout(() => {
       const time = new Date().toLocaleTimeString();
-      setSimulatedIntruders(prev => [
+      setSimulatedIntruders((prev) => [
         `[${time}] INTRUDER_DOWNLOAD: Initiated file transfer 'secrets.txt' -> decoy logs packet downloaded (marked PQC-LURE flag)`,
         ...prev
       ].slice(0, 50));
       setIsInjectingBait(false);
       addSystemLog("WARNING", "OOB_BEACON", `Intruder triggered DNS resolution beacon inside Aether Honeypot. Location logged.`);
     }, 1500);
+
+    timersRef.current.push(t1, t2);
   };
 
   const clearCapturedSessions = () => {
@@ -313,13 +315,13 @@ AETHER CYBER ATTRIBUTION FORENSICS SUMMARY - COMPLIANT WITH IND INTERCEPT LAWS
             value={terminalInput}
             onChange={(e) => setTerminalInput(e.target.value)}
             placeholder="Type 'help' for menu commands..."
-            className="flex-1 bg-transparent border-none text-[11px] text-[#a5f3fc] font-mono focus:outline-none placeholder-white/20 uppercase font-semibold"
+            className="flex-1 bg-transparent border-none text-[11px] text-[#a5f3fc] font-mono focus:outline-none placeholder-white/20 font-semibold"
           />
         </form>
 
         {/* Attacker Chronology Log feed */}
         <div className="bg-[#0a0a0a] border-t border-white/10 p-4 space-y-3">
-          <div className="flex justify-between items-center border-b border-whites/10 pb-2">
+          <div className="flex justify-between items-center border-b border-white/10 pb-2">
             <div className="flex items-center gap-2">
               <Fingerprint className="w-4.5 h-4.5 text-brand-orange" />
               <span className="text-[10px] font-mono font-bold text-white tracking-wider uppercase">ATTACKER SENSE CHRONOLOGY (PCAP STREAM)</span>

@@ -1,15 +1,8 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { 
   Crosshair, 
-  Shield, 
   Activity, 
-  Trash2, 
-  Zap, 
-  AlertTriangle, 
-  Play, 
-  RefreshCw, 
   Download, 
-  CheckCircle2, 
   ArrowUpRight 
 } from "lucide-react";
 
@@ -74,32 +67,42 @@ export default function BMDBattleLab({ addSystemLog }: BMDBattleLabProps) {
     "[SYSTEM] S-Band sweep coordinates calibrated."
   ]);
 
+  const loggedImpactsRef = useRef<Set<string>>(new Set());
+  const nextVectorSeqRef = useRef<number>(100);
+  const launchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (launchTimerRef.current) clearTimeout(launchTimerRef.current);
+    };
+  }, []);
+
   // Animate ticking countdown of threats time to impact
   useEffect(() => {
     const countdown = setInterval(() => {
-      const newImpacts: string[] = [];
-      setThreats((prevThreats) => {
-        return prevThreats.map((t) => {
-          if (t.status === "INTERCEPTED") return t;
-          if (t.timeToImpact <= 0) return t;
-          const nextTime = t.timeToImpact - 1;
-          if (nextTime === 0) {
-            newImpacts.push(t.id);
-          }
-          return { ...t, timeToImpact: nextTime };
-        });
-      });
-
-      if (newImpacts.length > 0) {
-        newImpacts.forEach((id) => {
-          addSystemLog("CRITICAL", "CITRON_TREE", `IMPACT DEPLOYED: ${id} bypassed defense indices!`);
-        });
-      }
+      setThreats((prevThreats) =>
+        prevThreats.map((t) => {
+          if (t.status === "INTERCEPTED" || t.timeToImpact <= 0) return t;
+          return { ...t, timeToImpact: t.timeToImpact - 1 };
+        })
+      );
     }, 1000);
     return () => clearInterval(countdown);
-  }, [addSystemLog]);
+  }, []);
+
+  // Log impacts reliably outside the state updater
+  useEffect(() => {
+    threats.forEach((t) => {
+      if (t.status !== "INTERCEPTED" && t.timeToImpact === 0 && !loggedImpactsRef.current.has(t.id)) {
+        loggedImpactsRef.current.add(t.id);
+        addSystemLog("CRITICAL", "CITRON_TREE", `IMPACT DEPLOYED: ${t.id} bypassed defense indices!`);
+        setSimLogs((prev) => [`[IMPACT] ${t.id} breached ${t.target} perimeter!`, ...prev].slice(0, 50));
+      }
+    });
+  }, [threats, addSystemLog]);
 
   const handleLaunchInterceptor = (threatId: string) => {
+    if (isLaunching !== null) return;
     const targetThreat = threats.find((t) => t.id === threatId);
     if (!targetThreat || targetThreat.status === "INTERCEPTED") return;
 
@@ -118,15 +121,30 @@ export default function BMDBattleLab({ addSystemLog }: BMDBattleLabProps) {
       weaponLabel = "IRON DOME Automated Kinetic Shielding";
     } else if (activeWeapon === "IRON_BEAM" && targetThreat.altitude < 15) {
       isAligned = true;
-      weaponLabel = "IRON BEAM Solenoid Coherent Thermal pulse";
+      weaponLabel = "IRON BEAM Solenoid Coherent Thermal Pulse";
+    }
+
+    if (!isAligned) {
+      const requiredTier =
+        targetThreat.altitude >= 200
+          ? "ARROW-3"
+          : targetThreat.altitude >= 80
+          ? "DAVID'S SLING"
+          : targetThreat.altitude >= 15
+          ? "IRON DOME"
+          : "IRON BEAM";
+      setSimLogs((prev) => [
+        `[MISALIGNED] ${activeWeapon.replace("_", " ")} cannot engage ${threatId} (${targetThreat.altitude}km). Select ${requiredTier}.`,
+        ...prev
+      ].slice(0, 50));
+      addSystemLog("WARNING", "CITRON_TREE", `Battery misaligned for ${threatId} (${targetThreat.altitude}km). Required: ${requiredTier}.`);
+      return;
     }
 
     setIsLaunching(threatId);
-    const logs = [...simLogs];
-    logs.unshift(`[LAUNCH] Fired ${weaponLabel} targeting vector: ${threatId}`);
-    setSimLogs(logs);
+    setSimLogs((prev) => [`[LAUNCH] Fired ${weaponLabel} targeting vector: ${threatId}`, ...prev].slice(0, 50));
 
-    setTimeout(() => {
+    launchTimerRef.current = setTimeout(() => {
       setThreats((prev) =>
         prev.map((t) => {
           if (t.id === threatId) {
@@ -135,11 +153,11 @@ export default function BMDBattleLab({ addSystemLog }: BMDBattleLabProps) {
           return t;
         })
       );
-      
+
       setSimLogs((prev) => [
         `[SUCCESS] Interception validated! Node ${threatId} completely dissolved.`,
         ...prev
-      ]);
+      ].slice(0, 50));
       setInterceptionCount((prev) => prev + 1);
       setIsLaunching(null);
       addSystemLog("INFO", "CITRON_TREE", `Threat Interceptor confirmed target strike on ${threatId}.`);
@@ -147,7 +165,8 @@ export default function BMDBattleLab({ addSystemLog }: BMDBattleLabProps) {
   };
 
   const handleInjectNewVector = () => {
-    const randomId = `VECTOR-${Math.floor(Math.random() * 90 + 10)}`;
+    const seq = nextVectorSeqRef.current++;
+    const randomId = `VECTOR-${seq}`;
     const targets: ("PQC Vault" | "C2 Core" | "Mesh Comms" | "Data Ontology")[] = [
       "PQC Vault", "C2 Core", "Mesh Comms", "Data Ontology"
     ];
@@ -171,7 +190,7 @@ export default function BMDBattleLab({ addSystemLog }: BMDBattleLabProps) {
     setSimLogs((prev) => [
       `[SENSORS] High-velocity vector matched signature coordinates: ${randomId}`,
       ...prev
-    ]);
+    ].slice(0, 50));
     addSystemLog("WARNING", "CITRON_TREE", `BMD radar matched fresh trajectory vector: ${randomId}`);
   };
 
@@ -393,7 +412,15 @@ END OF DOCUMENT // AEGIS STRATEGIC CRYPTO SHIELD ARMED
                   {/* Outer danger radar ping */}
                   <circle r="18" fill="none" stroke={ringColor} strokeWidth="1.5" className="animate-pulse" opacity="0.4" />
                   {isLaunching === threat.id && (
-                    <circle r="26" fill="none" stroke="#f97316" strokeWidth="2" strokeDasharray="3,3" className="animate-spin" />
+                    <circle
+                      r="26"
+                      fill="none"
+                      stroke="#f97316"
+                      strokeWidth="2"
+                      strokeDasharray="3,3"
+                      style={{ transformOrigin: "0px 0px" }}
+                      className="animate-spin"
+                    />
                   )}
 
                   {/* Threat core marker */}
@@ -428,7 +455,7 @@ END OF DOCUMENT // AEGIS STRATEGIC CRYPTO SHIELD ARMED
           
           <div className="space-y-2 max-h-[140px] overflow-y-auto pr-1" id="battle-threats-scroller">
             {activeThreatsList.length === 0 ? (
-              <div className="text-center py-8 text-white/20 text-[10px] uppercase font-bold text-center">
+              <div className="text-center py-8 text-white/20 text-[10px] uppercase font-bold">
                 All airspace indices clear. Green Pine sweeping telemetry.
               </div>
             ) : (

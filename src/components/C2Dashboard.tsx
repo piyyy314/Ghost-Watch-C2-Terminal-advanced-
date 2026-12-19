@@ -1,4 +1,4 @@
-import { CommandLog, SystemState } from "../types";
+import { SystemState } from "../types";
 import { Shield, Radio, Terminal, Cpu, AlertTriangle, Activity, Database, CheckCircle2, Download } from "lucide-react";
 
 interface C2DashboardProps {
@@ -42,7 +42,7 @@ CERTIFIED DISPATCH SECURE UPLINK ACTIVE
       {/* LEFT COLUMN: System Status Metrics */}
       <div className="lg:col-span-2 space-y-6" id="dashboard-left-column">
         {/* Metric Grid Overview */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4" id="stats-grid font-sans">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 font-sans" id="stats-grid">
           <div className="bg-[#0a0a0a] border border-white/10 p-4 rounded-lg relative overflow-hidden flex flex-col justify-between" id="stat-integrity">
             <div className="absolute top-0 right-0 w-16 h-16 bg-white/[0.02] rounded-full blur-xl"></div>
             <div className="flex items-center justify-between text-[10px] text-white/50 font-mono uppercase tracking-wider">
@@ -50,13 +50,13 @@ CERTIFIED DISPATCH SECURE UPLINK ACTIVE
               <Cpu className="w-4 h-4 text-white/30" />
             </div>
             <div className="mt-2 flex items-baseline gap-1">
-              <span className="text-3xl font-mono font-bold tracking-tight text-white">
+              <span className={`text-3xl font-mono font-bold tracking-tight ${systemState.systemIntegrity > 60 ? "text-white" : "text-red-400"}`}>
                 {systemState.systemIntegrity}%
               </span>
             </div>
-            <div className="mt-2 text-[10px] text-green-500 font-mono flex items-center gap-1.5 font-bold">
-              <span className="w-1.5 h-1.5 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)]"></span>
-              SECURE BOUND ACTIVE
+            <div className={`mt-2 text-[10px] font-mono flex items-center gap-1.5 font-bold ${systemState.systemIntegrity > 60 ? "text-green-500" : "text-red-400"}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${systemState.systemIntegrity > 60 ? "bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)]" : "bg-red-500 animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.6)]"}`}></span>
+              {systemState.systemIntegrity > 60 ? "SECURE BOUND ACTIVE" : "INTEGRITY DEGRADED"}
             </div>
           </div>
 
@@ -110,7 +110,7 @@ CERTIFIED DISPATCH SECURE UPLINK ACTIVE
             </div>
             <div className="mt-2 flex items-baseline gap-1">
               <span className="text-3xl font-mono font-bold tracking-tight text-white">
-                {systemState.loraFrequency}
+                {systemState.loraFrequency.toFixed(2)}
               </span>
               <span className="text-[10px] font-mono text-white/40 font-bold ml-1">MHz</span>
             </div>
@@ -145,7 +145,7 @@ CERTIFIED DISPATCH SECURE UPLINK ACTIVE
           </div>
 
           {/* Graphical layout representing kinetic interception tiers */}
-          <div className="relative border border-white/5 rounded-lg p-5 bg-[#050505]/40 font-mono text-[11px]" id="aegis-layers-visual font-mono">
+          <div className="relative border border-white/5 rounded-lg p-5 bg-[#050505]/40 font-mono text-[11px]" id="aegis-layers-visual">
             {/* Upper Tier */}
             <div className="flex items-center justify-between p-3 rounded hover:bg-white/[0.01] transition duration-150 border-l-2 border-white/30 bg-[#080808] border-white/5 mb-3">
               <div className="flex flex-col">
@@ -193,8 +193,8 @@ CERTIFIED DISPATCH SECURE UPLINK ACTIVE
           </div>
 
           <div className="flex justify-between items-center mt-4 text-[10px] text-white/40 font-mono">
-            <span>Citron Tree BMC: HB-9982-AX-2026 Engine</span>
-            <span>Target scan cycle rate: 915.0 MHz - Zero-loss buffer</span>
+            <span>Citron Tree BMC: {systemState.hardwareBindingId} Engine</span>
+            <span>Target scan cycle rate: {systemState.loraFrequency.toFixed(2)} MHz - Zero-loss buffer</span>
           </div>
         </div>
 
@@ -224,7 +224,7 @@ CERTIFIED DISPATCH SECURE UPLINK ACTIVE
               POST-QUANTUM CRYPTOGRAPHY
             </h3>
             <p className="text-xs text-white/60 leading-relaxed font-mono">
-              Ready for the modern Quantum threat posture using hybrid KEM protocols. Fully complies with NIST FIPS 203 (<span className="text-neutral-200">ML-KEM-768</span>), FIPS 204 (<span className="text-neutral-200">ML-DSA</span>) and FIPS 205 (<span className="text-neutral-205">SLH-DSA</span>) metrics.
+              Ready for the modern Quantum threat posture using hybrid KEM protocols. Fully complies with NIST FIPS 203 (<span className="text-neutral-200">ML-KEM-768</span>), FIPS 204 (<span className="text-neutral-200">ML-DSA</span>) and FIPS 205 (<span className="text-neutral-200">SLH-DSA</span>) metrics.
             </p>
             <div className="mt-4 flex gap-4">
               <button
@@ -249,10 +249,10 @@ CERTIFIED DISPATCH SECURE UPLINK ACTIVE
             </span>
           </h3>
 
-          <div className="space-y-4 font-mono text-xs text-slate-350" id="lora-status-block">
+          <div className="space-y-4 font-mono text-xs text-slate-300" id="lora-status-block">
             <div className="flex justify-between items-center bg-[#050505] p-2.5 rounded border border-white/5">
               <span className="text-white/40 uppercase text-[10px]">LORA COMS</span>
-              <span className="text-[#F27D26] font-bold">{systemState.loraFrequency} MHz</span>
+              <span className="text-[#F27D26] font-bold">{systemState.loraFrequency.toFixed(2)} MHz</span>
             </div>
 
             <div className="flex justify-between items-center bg-[#050505] p-2.5 rounded border border-white/5">
@@ -295,7 +295,7 @@ CERTIFIED DISPATCH SECURE UPLINK ACTIVE
               <div className="text-white/30 text-center py-10">No active incidents captured.</div>
             ) : (
               systemState.logs.map((log, index) => {
-                let badgeColor = "text-green-500 border-green-550/20 bg-green-550/5";
+                let badgeColor = "text-green-500 border-green-500/20 bg-green-500/5";
                 if (log.level === "WARNING") badgeColor = "text-yellow-400 border-yellow-500/20 bg-yellow-500/5";
                 if (log.level === "ALERT") badgeColor = "text-brand-orange border-brand-orange/20 bg-brand-orange/5";
                 if (log.level === "CRITICAL") badgeColor = "text-red-400 border-red-500/20 bg-red-500/5 animate-pulse";

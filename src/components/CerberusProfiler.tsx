@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { SystemState } from "../types";
-import { ShieldAlert, UserCheck, ShieldClose, ShieldX, Key, Clipboard, Skull, AlertCircle, Download } from "lucide-react";
+import { UserCheck, ShieldX, Key, Skull, AlertCircle, Download } from "lucide-react";
 
 interface CerberusProfilerProps {
   systemState: SystemState;
@@ -46,24 +47,32 @@ SECURITY NOTICE // STRICT CLASSIFIED RESTRICTIONS DO NOT DISTRIBUTE
     addSystemLog("INFO", "DOWNLOADER", "Downloaded integrated Cerberus Insider behavioral threat dossiers.");
   };
 
-  const handleRevokeCredentials = (insiderId: string) => {
-    fetch("/api/insiders/revoke", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: insiderId })
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success) {
-          // Sync state from server
-          fetch("/api/state")
-            .then((res) => res.json())
-            .then((serverState) => {
-              sendStateUpdate(serverState);
-              addSystemLog("CRITICAL", "CERBERUS", `Multipass and comm credentials revoked for ${data.insider.name}.`);
-            });
-        }
+  const [revokingId, setRevokingId] = useState<string | null>(null);
+
+  const handleRevokeCredentials = async (insiderId: string) => {
+    if (revokingId) return;
+    setRevokingId(insiderId);
+    try {
+      const res = await fetch("/api/insiders/revoke", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: insiderId })
       });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        const stateRes = await fetch("/api/state");
+        if (stateRes.ok) {
+          const serverState = await stateRes.json();
+          sendStateUpdate(serverState);
+        }
+      } else {
+        addSystemLog("WARNING", "CERBERUS", data.error || `Failed to revoke credentials for ${insiderId}.`);
+      }
+    } catch {
+      addSystemLog("CRITICAL", "CERBERUS", `Network error revoking credentials for ${insiderId}.`);
+    } finally {
+      setRevokingId(null);
+    }
   };
 
   return (
@@ -129,10 +138,11 @@ SECURITY NOTICE // STRICT CLASSIFIED RESTRICTIONS DO NOT DISTRIBUTE
                     <div className="flex justify-end pt-1">
                       <button
                         onClick={() => handleRevokeCredentials(insider.id)}
-                        className="bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 text-[10px] font-bold px-3 py-1.5 rounded transition cursor-pointer flex items-center gap-1.5 uppercase tracking-wider"
+                        disabled={revokingId !== null}
+                        className="bg-red-500/10 hover:bg-red-500/20 disabled:opacity-50 border border-red-500/30 text-red-400 text-[10px] font-bold px-3 py-1.5 rounded transition cursor-pointer flex items-center gap-1.5 uppercase tracking-wider"
                       >
                         <ShieldX className="w-3.5 h-3.5 text-red-400" />
-                        REVOKE MULTIPASS
+                        {revokingId === insider.id ? "REVOKING..." : "REVOKE MULTIPASS"}
                       </button>
                     </div>
                   )}

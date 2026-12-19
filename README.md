@@ -282,15 +282,16 @@ The Express backend serves RESTful endpoints consumed by the tactical UI:
 | Method | Endpoint | Description |
 |---|---|---|
 | `GET` | `/api/state` | Returns the complete system operational state snapshot |
-| `POST` | `/api/threat/escalate` | Increments active threat level and logs alerts |
-| `POST` | `/api/threat/reset` | Resets threat level to baseline |
-| `POST` | `/api/cadl/escalate` | Cycles the CADL deception posture (Levels 1–5) |
-| `POST` | `/api/ew/toggle` | Toggles LoRa 915.00 MHz Electronic Warfare jamming |
-| `POST` | `/api/acts/trigger` | Triggers canary lure beacon interaction telemetry |
-| `POST` | `/api/acts/inject` | Generates a new tokenized ACTS canary lure file |
-| `POST` | `/api/insider/quarantine` | Quarantines a suspected insider threat |
-| `POST` | `/api/omega/trigger` | Initiates the Omega Contingency zeroization countdown |
 | `POST` | `/api/log` | Ingests a structured client command log entry |
+| `POST` | `/api/acts/deploy` | Generates and deploys a new tokenized ACTS canary lure file |
+| `POST` | `/api/acts/trigger` | Triggers canary lure beacon interaction telemetry |
+| `POST` | `/api/cadl/escalate` | Sets the CADL deception posture (Levels 1–5) |
+| `POST` | `/api/ontology/isolate` | Isolates a compromised ontology node and updates integrity |
+| `POST` | `/api/insiders/revoke` | Revokes multipass credentials for a profiled insider |
+| `POST` | `/api/lora/config` | Updates LoRa frequency and Electronic Warfare jamming state |
+| `POST` | `/api/pqc/handshake` | Executes a hybrid ML-KEM + ECDH post-quantum handshake |
+| `POST` | `/api/system/wipe` | Initiates the Omega Contingency zeroization and hardware lock |
+| `POST` | `/api/system/restore` | Validates the 24-word Cryo-Vault seed phrase to unlock the terminal |
 
 ---
 
