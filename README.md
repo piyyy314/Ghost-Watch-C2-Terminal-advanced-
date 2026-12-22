@@ -1,14 +1,19 @@
-# 🛡️ Ghost-Watch C2 Terminal
+<div align="center">
 
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-blue.svg?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
-[![React](https://img.shields.io/badge/React-19.0-61dafb.svg?style=flat-square&logo=react)](https://react.dev/)
-[![Tailwind CSS v4](https://img.shields.io/badge/TailwindCSS-v4.1-38bdf8.svg?style=flat-square&logo=tailwindcss)](https://tailwindcss.com/)
-[![Express](https://img.shields.io/badge/Express-4.21-lightgrey.svg?style=flat-square&logo=express)](https://expressjs.com/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg?style=flat-square)](LICENSE)
-[![Security Classification](https://img.shields.io/badge/Classification-APEX--TIER%20RESTRICTED-red.svg?style=flat-square)]()
-[![PQC Standard](https://img.shields.io/badge/PQC-NIST%20FIPS%20203%2F204-purple.svg?style=flat-square)]()
+# ⟐ GHOST-WATCH // APEX SYSTEMS LAB
 
-> **Integrated Systems Architecture and Command & Control (C2) Terminal** for Ghost-Watch Apex-Tier Operations, Advanced Canary Trap Ecosystem (ACTS), Israeli Aegis / Ballistic Missile Defense (BMD) Battle Lab simulations, and Quantum-Resistant Cryptography.
+**DECEPTION ENGINEERING · TELEMETRY VISUALIZATION · PQC EXPERIMENTS**
+
+[![CI](https://github.com/piyyy314/Ghost-Watch-C2-Terminal-advanced-/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/piyyy314/Ghost-Watch-C2-Terminal-advanced-/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/piyyy314/Ghost-Watch-C2-Terminal-advanced-/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/piyyy314/Ghost-Watch-C2-Terminal-advanced-/actions/workflows/codeql.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-16a34a.svg?style=for-the-badge)](LICENSE)
+[![Node.js 20 / 22](https://img.shields.io/badge/Node.js-20%20%7C%2022-339933.svg?style=for-the-badge&logo=nodedotjs)](https://nodejs.org/)
+
+*A research and simulation workspace for C2-style interfaces, deception concepts, cryptographic experiments, and telemetry visualization.*
+
+**Scope note:** simulated BMD, RF, and operational scenarios are laboratory representations—not certified weapons, interception, or live command systems.
+
+</div>
 
 ---
 
