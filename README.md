@@ -204,10 +204,10 @@ Clone the repository and install project dependencies:
 
 ```bash
 # Clone the repository
-git clone https://github.com/your-org/ghost-watch-c2.git
+git clone https://github.com/piyyy314/Ghost-Watch-C2-Terminal-advanced-.git
 
 # Navigate to project directory
-cd ghost-watch-c2
+cd Ghost-Watch-C2-Terminal-advanced-
 
 # Install dependencies
 npm install
