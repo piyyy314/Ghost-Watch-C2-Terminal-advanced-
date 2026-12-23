@@ -1,377 +1,76 @@
-<div align="center">
+# Ghost-Watch C2 Terminal — Simulation Workbench
 
-# ⟐ GHOST-WATCH // APEX SYSTEMS LAB
-
-**DECEPTION ENGINEERING · TELEMETRY VISUALIZATION · PQC EXPERIMENTS**
+**Deception-workflow demonstrations · telemetry visualization · cryptography experiments**
 
 [![CI](https://github.com/piyyy314/Ghost-Watch-C2-Terminal-advanced-/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/piyyy314/Ghost-Watch-C2-Terminal-advanced-/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/piyyy314/Ghost-Watch-C2-Terminal-advanced-/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/piyyy314/Ghost-Watch-C2-Terminal-advanced-/actions/workflows/codeql.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-16a34a.svg?style=for-the-badge)](LICENSE)
-[![Node.js 20 / 22](https://img.shields.io/badge/Node.js-20%20%7C%2022-339933.svg?style=for-the-badge&logo=nodedotjs)](https://nodejs.org/)
-
-*A research and simulation workspace for C2-style interfaces, deception concepts, cryptographic experiments, and telemetry visualization.*
-
-**Scope note:** simulated BMD, RF, and operational scenarios are laboratory representations—not certified weapons, interception, or live command systems.
-
-</div>
-
----
-
-## 📑 Table of Contents
-
-- [Overview](#-overview)
-- [System Architecture](#-system-architecture)
-- [Key Operational Subsystems](#-key-operational-subsystems)
-  - [1. Tactical C2 Operations Dashboard](#1-tactical-c2-operations-dashboard)
-  - [2. Advanced Canary Trap Ecosystem (ACTS)](#2-advanced-canary-trap-ecosystem-acts)
-  - [3. Post-Quantum Cryptography (PQC) Sandbox](#3-post-quantum-cryptography-pqc-sandbox)
-  - [4. Palantir-Style Intelligence Ontology Map](#4-palantir-style-intelligence-ontology-map)
-  - [5. Cerberus BSAU Insider Threat Profiler](#5-cerberus-bsau-insider-threat-profiler)
-  - [6. CADL Deception Engine](#6-cadl-deception-engine)
-  - [7. RF Spectrum & Electronic Warfare Control](#7-rf-spectrum--electronic-warfare-control)
-  - [8. BMD Multi-Tier Battle Lab (Israeli Aegis / Iron Dome / Arrow-3)](#8-bmd-multi-tier-battle-lab-israeli-aegis--iron-dome--arrow-3)
-  - [9. Aether-Mesh Decoy Honeypot](#9-aether-mesh-decoy-honeypot)
-  - [10. Blueprint System Explorer & Schematics](#10-blueprint-system-explorer--schematics)
-  - [11. Omega Contingency Protocol](#11-omega-contingency-protocol)
-  - [12. Real-Time Diagnostics & Audit Snapshot Modal](#12-real-time-diagnostics--audit-snapshot-modal)
-- [Tech Stack](#-tech-stack)
-- [Hardware Binding & Cryptographic Guarantees](#-hardware-binding--cryptographic-guarantees)
-- [Getting Started](#-getting-started)
-  - [Prerequisites](#prerequisites)
-  - [Installation](#installation)
-  - [Environment Configuration](#environment-configuration)
-  - [Development Mode](#development-mode)
-  - [Production Build & Run](#production-build--run)
-  - [Docker Setup](#docker-setup)
-- [API Specification](#-api-specification)
-- [Project Directory Structure](#-project-directory-structure)
-- [Security Considerations & Safe Usage](#-security-considerations--safe-usage)
-- [Contributing](#-contributing)
-- [License](#-license)
-
----
-
-## 🎯 Overview
-
-**Ghost-Watch C2 Terminal** is a high-fidelity, real-time command, control, intelligence, and active cyber-defense tactical console. Built with tactical defense UI principles (anti-glare dark cyber palette, tactical monospace telemetry, amber/emerald/cyan status indicators), it models full-spectrum electronic warfare, insider threat analytics, autonomous canary trap tracking, multi-tier missile interception calculations, and post-quantum cryptographic key exchanges.
-
-The terminal is hard-bound to hardware security identifier `HB-9982-AX-2026` and features a full bidirectional REST/telemetry pipeline synchronized with an Express server runtime.
-
----
-
-## 🏗️ System Architecture
-
-```
-               ┌────────────────────────────────────────────────────────┐
-               │             GHOST-WATCH APEX C2 CONSOLE                │
-               │           (React 19 + Tailwind CSS v4)                 │
-               └──────────────────────────┬─────────────────────────────┘
-                                          │
-                  ┌───────────────────────┴───────────────────────┐
-                  ▼                                               ▼
-     ┌────────────────────────┐                      ┌────────────────────────┐
-     │   TACTICAL UI TABS     │                      │  DIAGNOSTICS & TELEMETRY│
-     │ ────────────────────── │                      │ ────────────────────── │
-     │ • C2 Master Dashboard  │                      │ • Hardware ID Binding  │
-     │ • ACTS Token Injector  │                      │ • Real-time Audit Modal│
-     │ • PQC Sandbox          │                      │ • Toast Clipboard Feed │
-     │ • Ontology Intel Graph │                      │ • Subsystem Status Bus │
-     │ • Cerberus Profiler    │                      └────────────────────────┘
-     │ • CADL Simulator       │                                   │
-     │ • Spectrum / EW Suite  │                                   │
-     │ • BMD Aegis Battle Lab │                                   │
-     │ • Aether Honeypots     │                                   │
-     │ • Blueprint Explorer   │                                   │
-     │ • Omega Contingency    │                                   │
-     └────────────┬───────────┘                                   │
-                  │                                               │
-                  │ REST / Telemetry Ingestion (4.5s Polling + Events)
-                  ▼                                               ▼
-  ┌───────────────────────────────────────────────────────────────────────────────┐
-  │                           EXPRESS SERVER BACKEND                              │
-  │                             (Node.js / tsx)                                   │
-  │                                                                               │
-  │  • In-Memory Ops State Engine      • ACTS Canary Lure Ledger & Beacon Telemetry│
-  │  • Cerberus BSAU Risk Scorer       • LoRa Mesh 915.00 MHz EW Jamming Simulator │
-  │  • PQC Key Generation & Verification• CADL Deception State Transition Automata │
-  │  • System Log Telemetry Bus        • Omega Protocol Countdown & Scrub Trigger │
-  └──────────────────────────────────────┬────────────────────────────────────────┘
-                                         │
-                         ┌───────────────┴───────────────┐
-                         ▼                               ▼
-            ┌────────────────────────┐      ┌────────────────────────┐
-            │   Vite Dev Middleware  │      │ Gemini AI API Proxy    │
-            │   (Integrated HMR/SSR) │      │ (Server-Side @google)  │
-            └────────────────────────┘      └────────────────────────┘
-```
-
----
-
-## ⚡ Key Operational Subsystems
+[![License: MIT](https://img.shields.io/badge/license-MIT-16a34a.svg)](LICENSE)
 
-### 1. Tactical C2 Operations Dashboard
-- **Central Telemetry Wall**: High-visibility mission clock, active threat counters, real-time command logging buffer, hardware binding status, and instant threat level escalation.
-- **Subsystem Readiness Monitor**: Real-time health tracking across Comms, Radar, Encryption, and Decoy matrices with visual health meters.
+Ghost-Watch is a React/Express application for exploring C2-style interfaces, deception concepts, telemetry state transitions and cryptography-themed simulations. The backend stores operational state in process memory and returns generated sample data.
 
-### 2. Advanced Canary Trap Ecosystem (ACTS)
-- **Tokenized Honeypot Documents**: Generate targeted `.pqc` canary lure files embedded with mathematical watermarks (e.g., synonym shift, syntactic variance, steganographic LSB padding in blueprints).
-- **Automated Beacon Triggering**: Real-time simulation of insider document exfiltration, reporting adversary IP, reverse DNS query paths, and geographic telemetry upon unauthorized access.
+> **Important boundary:** this repository is a simulation dashboard. It is not a deployed C2 system, network honeypot, SDR/LoRa controller, missile-defense system, endpoint agent, or cryptographic implementation. Do not interpret its status lights, generated IP addresses, RF values, beacon events or PQC-labelled outputs as measurements from real equipment or networks.
 
-### 3. Post-Quantum Cryptography (PQC) Sandbox
-- **NIST FIPS 203 / 204 Algorithms**: Simulates **ML-KEM (Kyber-768/1024)** Key Encapsulation Mechanisms and **ML-DSA (Dilithium-3)** Digital Signature Algorithms.
-- **Quantum Resistance Verification**: Tests ciphertext entropy, decapsulation integrity, public/private key pairs, and post-quantum resilience against Shor's algorithm simulations.
+## What is implemented
 
-### 4. Palantir-Style Intelligence Ontology Map
-- **Interactive Graph Intelligence**: Dynamic node-link visualization mapping relationship vectors between Terminal nodes, Canary Lures, Internal Hosts, and Adversary C2 Beacons.
-- **Link Types**: `GENERATE`, `ACCESSED`, `RESOLVED_BEACON` tracking exfiltration routes and compromised pivot channels.
+- **C2-style dashboard:** browser interface backed by an in-memory Express state object. It does not enroll remote agents, execute remote commands or provide a real command-and-control channel.
+- **ACTS lure ledger:** creates sample lure records in memory. The trigger endpoint synthesizes an interaction event and sample IP/DNS metadata; it does not write a lure document, receive a DNS callback, resolve an external address or geolocate an actor.
+- **Ontology graph:** stores sample nodes and links in process memory.
+- **Insider-risk panel:** updates sample profile scores and statuses; it does not perform biometric analysis, revoke real accounts or change identity-provider credentials.
+- **CADL state machine:** changes simulation levels and dashboard counters only.
+- **RF/LoRa/EW panel:** changes displayed frequency/jamming state and appends logs. It does not access an SDR, LoRa radio, antenna or RF front-end, and it does not transmit or jam.
+- **BMD battle lab:** visualizes illustrative scenario calculations. It is not a weapon system, targeting system or operational interception capability.
+- **Aether-Mesh decoy panel:** presents simulated decoy-node state; it is not a network-facing honeypot or SCADA emulator.
+- **PQC-labelled handshake demo:** generates random byte strings and a SHA-256 digest for display. It does not implement ML-KEM, ECDH, ML-DSA, a hybrid key exchange or a secure shared secret. The labels are illustrative only.
+- **Omega reset/restore:** resets or restores in-memory demo state. It does not securely erase host memory, revoke external keys, wipe disks or isolate hardware.
 
-### 5. Cerberus BSAU Insider Threat Profiler
-- **Behavioral Biometrics**: Tracks keystroke latency variance, biometric alignment percentage, nightshade unauthorized relay accesses, and credential anomalies.
-- **Threat Isolation Matrix**: Instant one-click quarantine, surveillance escalation, or clearance revocation for high-risk operators.
+## Gemini / AI provider status
 
-### 6. CADL Deception Engine
-- **Cyber Adaptive Deception Layer**: Five progressive escalation postures ranging from `Passive Monitoring` to `Full Autonomous Counter-Offensive`.
-- **Decoy Topology Inversion**: Dynamically modifies network response signatures and returns synthetic entropy to intercept hostile reconnaissance.
+There is currently **no server-side Gemini integration** in this repository: server.ts does not call the Gemini API. The unused @google/genai dependency, GEMINI_API_KEY sample configuration and MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API metadata claim have been removed. AI Studio secrets are not required to run this simulation.
 
-### 7. RF Spectrum & Electronic Warfare Control
-- **Tactical Mesh-Net**: LoRa 915.00 MHz ISM band monitoring for Director P-01 communications.
-- **Active Jamming Suite**: Wideband noise barrage and frequency-hopping spread-spectrum (FHSS) counters against hostile interceptors.
+A future AI integration must be added as a separately reviewed server-side feature with caller authentication, strict input limits, rate/concurrency controls, quota handling, tests and no client-side exposure of provider keys.
 
-### 8. BMD Multi-Tier Battle Lab (Israeli Aegis / Iron Dome / Arrow-3)
-- **Multi-Layer Ballistic Interception**: Real-time physics calculation simulating atmospheric re-entry threats, Iron Dome (C-RAM), David's Sling (Mid-Tier MRBM), and Arrow-3 (Exo-Atmospheric ICBM/IRBM) kinetic kill-vehicle intercepts.
-- **Radar PPI Display**: High-performance SVG Plan Position Indicator with smooth CSS hardware-accelerated sweep, azimuth tracking, and threat distance vectors.
+## Local setup
 
-### 9. Aether-Mesh Decoy Honeypot
-- **Virtual Mesh Traps**: High-interaction decoy nodes mimicking critical SCADA, telemetry, and encrypted military comms channels to deceive hostile automated exploitation scripts.
+Requirements: Node.js 20 or 22 and npm.
 
-### 10. Blueprint System Explorer & Schematics
-- **Architectural Schematics**: Interactive blueprint viewer detailing terminal hardware schematics, cryptographic boundary enclaves, and physical tamper-response circuits.
+    git clone https://github.com/piyyy314/Ghost-Watch-C2-Terminal-advanced-.git
+    cd Ghost-Watch-C2-Terminal-advanced-
+    npm ci
+    npm run dev
 
-### 11. Omega Contingency Protocol
-- **Zero-Trust Failsafe**: Multi-stage cryptographic zeroization mechanism.
-- **Defensive Scrubbing**: Emergency countdown protocol to overwrite memory registers, purge local telemetry, revoke cryptographic keys, and isolate hardware interfaces.
+Open the local URL printed by Vite. The server defaults to port 3000; set PORT if needed.
 
-### 12. Real-Time Diagnostics & Audit Snapshot Modal
-- **Click-to-Copy Hardware ID**: Clickable header tag copying `HB-9982-AX-2026` with visual green badge feedback and floating confirmation toast.
-- **Flicker-Free Tooltip**: Smooth CSS transition delay and hover bridge preventing inadvertent closure.
-- **Full Audit Modal**: Complete JSON state inspector with real-time text search, pretty/raw views, one-click JSON clipboard copy, and formatted `.json` file download.
+Production build:
 
----
+    npm run lint
+    npm run build
+    npm start
 
-## 💻 Tech Stack
+## API behavior
 
-| Domain | Technology | Description |
-|---|---|---|
-| **Frontend Framework** | React 19 (`react`, `react-dom`) | Modern functional components with hooks architecture |
-| **Styling & Design** | Tailwind CSS v4 (`@tailwindcss/vite`) | Ultra-responsive tactical theme, custom color tokens |
-| **Icons & Visuals** | Lucide React (`lucide-react`) | Cyber-tactical SVG iconography |
-| **Animations** | Motion (`motion`) & CSS3 Hardware Acceleration | Smooth radar sweeping, modal transitions, and alerts |
-| **Backend API** | Node.js + Express 4 (`express`) | In-memory operational database and REST endpoints |
-| **Runtime & Dev** | TSX (`tsx`), Vite 6 (`vite`), esbuild | High-speed TypeScript execution and production bundling |
-| **Language** | TypeScript 5.8 | End-to-end type safety across client and server |
+| Endpoint | Behavior |
+|---|---|
+| GET /api/state | Returns the current in-memory simulation state. |
+| POST /api/log | Appends a dashboard log entry. |
+| POST /api/acts/deploy | Creates an in-memory sample lure record. |
+| POST /api/acts/trigger | Synthesizes a sample lure-interaction event. |
+| POST /api/cadl/escalate | Changes the simulated escalation level. |
+| POST /api/ontology/isolate | Changes a sample graph-node status. |
+| POST /api/insiders/revoke | Changes a sample insider-profile status; no real account is revoked. |
+| POST /api/lora/config | Changes simulated RF/LoRa settings only. |
+| POST /api/pqc/handshake | Returns illustrative random bytes and a SHA-256 digest, not a PQC handshake. |
+| POST /api/system/wipe | Resets in-memory demo state only. |
+| POST /api/system/restore | Restores demo state using a hard-coded sample phrase; not a secure recovery mechanism. |
 
----
+## Security and deployment limitations
 
-## 🔒 Hardware Binding & Cryptographic Guarantees
+- The API currently has no user authentication or per-caller authorization. Do not expose it to an untrusted public network until authentication, rate limiting, request-size limits, CORS policy and abuse controls are implemented and tested.
+- State is process-local and is lost on restart. It is not a durable evidence store.
+- Sample IP addresses, DNS paths, hardware identifiers, RF frequencies, threat labels and cryptographic outputs are illustrative.
+- The sample recovery phrase in the source is public demo data and must never be reused as a real password, seed phrase or key.
+- Do not use generated output as incident evidence, compliance evidence or proof of a physical/network event.
+- Use the project only for local, authorized research and training.
 
-Ghost-Watch C2 Terminal incorporates simulated hardware cryptographic binding:
+## License
 
-```
-[ PHYSICAL HOST CHIPSET ] ──► [ TPM 2.0 / ENCLAVE ] ──► [ HW BINDING ID: HB-9982-AX-2026 ]
-                                                                   │
-                                                                   ▼
-                                                       [ MUTUAL TLS / PQC AUTH ]
-                                                                   │
-                                                                   ▼
-                                                       [ GHOST-WATCH TERMINAL CORE ]
-```
-
-- **Hardware Binding Identifier**: `HB-9982-AX-2026`
-- **Integrity Validation**: Periodic checksum synchronization verifying terminal integrity against unauthorized tampering.
-- **Cryptographic Algorithms**:
-  - Lattice-based Key Encapsulation (ML-KEM / Kyber)
-  - Lattice-based Digital Signatures (ML-DSA / Dilithium)
-  - Quantum-Resistant Hash Trees (SHA3-512 / SHAKE-256)
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-- **Node.js**: `v20.x` or `v22.x` (LTS recommended)
-- **Package Manager**: `npm` (v10+) or `pnpm` / `yarn`
-- **Operating System**: Linux, macOS, or Windows (WSL2 recommended)
-
-### Installation
-
-Clone the repository and install project dependencies:
-
-```bash
-# Clone the repository
-git clone https://github.com/piyyy314/Ghost-Watch-C2-Terminal-advanced-.git
-
-# Navigate to project directory
-cd Ghost-Watch-C2-Terminal-advanced-
-
-# Install dependencies
-npm install
-```
-
-### Environment Configuration
-
-Copy the example environment template:
-
-```bash
-cp .env.example .env
-```
-
-Configure your environment variables if utilizing external LLM analysis:
-
-```env
-# Optional: Required for Gemini AI strategic advisor features
-GEMINI_API_KEY="your_api_key_here"
-
-# Application URL (defaults to http://localhost:3000 in dev)
-APP_URL="http://localhost:3000"
-```
-
-### Development Mode
-
-Start the integrated development server with hot reload:
-
-```bash
-npm run dev
-```
-
-The terminal interface will be accessible at:
-👉 **`http://localhost:3000`**
-
-### Production Build & Run
-
-To create a production-optimized build and execute the packaged server:
-
-```bash
-# Compile client assets and bundle Express server
-npm run build
-
-# Start production server
-npm start
-```
-
-### Verification & Linting
-
-```bash
-# Verify TypeScript compilation and type definitions
-npm run lint
-```
-
-### Docker Setup
-
-Run Ghost-Watch C2 within an isolated container:
-
-```bash
-# Build the Docker image
-docker build -t ghost-watch-c2:latest .
-
-# Run container on port 3000
-docker run -d -p 3000:3000 --name ghost-watch-terminal ghost-watch-c2:latest
-```
-
----
-
-## 📡 API Specification
-
-The Express backend serves RESTful endpoints consumed by the tactical UI:
-
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/api/state` | Returns the complete system operational state snapshot |
-| `POST` | `/api/log` | Ingests a structured client command log entry |
-| `POST` | `/api/acts/deploy` | Generates and deploys a new tokenized ACTS canary lure file |
-| `POST` | `/api/acts/trigger` | Triggers canary lure beacon interaction telemetry |
-| `POST` | `/api/cadl/escalate` | Sets the CADL deception posture (Levels 1–5) |
-| `POST` | `/api/ontology/isolate` | Isolates a compromised ontology node and updates integrity |
-| `POST` | `/api/insiders/revoke` | Revokes multipass credentials for a profiled insider |
-| `POST` | `/api/lora/config` | Updates LoRa frequency and Electronic Warfare jamming state |
-| `POST` | `/api/pqc/handshake` | Executes a hybrid ML-KEM + ECDH post-quantum handshake |
-| `POST` | `/api/system/wipe` | Initiates the Omega Contingency zeroization and hardware lock |
-| `POST` | `/api/system/restore` | Validates the 24-word Cryo-Vault seed phrase to unlock the terminal |
-
----
-
-## 📂 Project Directory Structure
-
-```
-ghost-watch-c2/
-├── .github/
-│   ├── ISSUE_TEMPLATE/
-│   │   ├── bug_report.md             # Standardized bug reporting template
-│   │   └── feature_request.md        # Tactical feature proposal template
-│   └── workflows/
-│       ├── ci.yml                    # Automated build, lint & test workflow
-│       └── codeql.yml                # Automated security & code scanning
-├── src/
-│   ├── components/
-│   │   ├── AetherHoneypot.tsx        # Virtual mesh trap simulator
-│   │   ├── BMDBattleLab.tsx          # Multi-tier BMD / Iron Dome physics lab
-│   │   ├── BlueprintExplorer.tsx     # Technical hardware & schematics viewer
-│   │   ├── C2Dashboard.tsx           # Primary C2 operations console
-│   │   ├── CADLSimulator.tsx         # Cyber Adaptive Deception Layer matrix
-│   │   ├── CerberusProfiler.tsx      # Insider threat & behavioral profiler
-│   │   ├── IdentifierInjection.tsx   # ACTS canary lure generation interface
-│   │   ├── OmegaContingency.tsx      # Emergency zeroization failsafe panel
-│   │   ├── OntologyMap.tsx           # Threat node-link intelligence graph
-│   │   ├── PQCSandbox.tsx            # Quantum-safe cryptographic sandbox
-│   │   ├── SpectrumControlPanel.tsx  # RF spectrum & EW jamming control
-│   │   └── SystemDiagnosticsModal.tsx# Full audit modal with JSON search/download
-│   ├── App.tsx                       # Main application shell & tab routing
-│   ├── index.css                     # Global styles & Tailwind CSS v4 setup
-│   ├── main.tsx                      # React root rendering entry point
-│   └── types.ts                      # Core TypeScript definitions & models
-├── .env.example                      # Template for environment configuration
-├── .gitignore                        # Git exclusion rules
-├── Dockerfile                        # Multi-stage production container build
-├── docker-compose.yml                # Docker Compose orchestration specification
-├── LICENSE                           # Open source MIT license
-├── metadata.json                     # AI Studio metadata & capabilities
-├── package.json                      # Project dependencies and script declarations
-├── README.md                         # Comprehensive project documentation
-├── server.ts                         # Express backend & in-memory state engine
-├── tsconfig.json                     # TypeScript compiler configuration
-└── vite.config.ts                    # Vite client build configuration
-```
-
----
-
-## 🛡️ Security Considerations & Safe Usage
-
-- **Simulation Context**: Ghost-Watch C2 Terminal is designed for tactical cybersecurity training, military-grade UI/UX simulation, and educational research into Post-Quantum Cryptography and Canary Trap architectures.
-- **Hardware Binding**: The identifier `HB-9982-AX-2026` is a simulated hardware enclave anchor. Do not attempt to bind to physical production HSMs without verifying driver compatibility.
-- **Secrets Management**: Never commit actual API keys or credentials. Use `.env` or your hosting provider's secret management mechanism.
-
----
-
-## 🤝 Contributing
-
-Contributions to Ghost-Watch C2 Terminal are welcome! Please follow these steps:
-
-1. **Fork the Repository**
-2. **Create a Feature Branch**: `git checkout -b feature/tactical-enhancement`
-3. **Commit Your Changes**: Follow Conventional Commits format (`feat: add new BMD trajectory model`)
-4. **Run Verification**: Ensure `npm run lint` and `npm run build` pass without warnings
-5. **Open a Pull Request**: Submit your PR with a detailed explanation of changes
-
-Please see [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for full details.
-
----
-
-## 📄 License
-
-This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
-
----
-
-<p align="center">
-  <b>GHOST-WATCH APEX DEFENSE OPERATIONS</b> • RESTRICTED SYSTEM • SECURE TELEMETRY LINK
-</p>
+MIT. See LICENSE.
