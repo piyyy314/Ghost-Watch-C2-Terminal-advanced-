@@ -18,8 +18,7 @@ The Ghost-Watch security and intelligence team takes software security vulnerabi
 If you believe you have discovered a security vulnerability in Ghost-Watch C2 Terminal:
 
 1. **Do not disclose the issue publicly** (e.g., in GitHub Issues, social media, or public forums).
-2. Report the vulnerability privately via **GitHub Private Vulnerability Reporting** on the repository's Security tab, or email the security contact at:
-   - `security@ghostwatch.local` (or project maintainer email)
+2. Report the vulnerability privately via **GitHub Private Vulnerability Reporting** on the repository's Security tab. The `security@ghostwatch.local` address is a placeholder and is not a monitored mailbox.
 3. Include the following details in your report:
    - Description of the potential vulnerability
    - Steps to reproduce or proof-of-concept (PoC) code
