@@ -1,6 +1,6 @@
 # Contributing to Ghost-Watch C2 Terminal
 
-Thank you for your interest in contributing to Ghost-Watch C2 Terminal! This repository provides an advanced tactical command, control, active cyber-defense, and ballistic missile defense simulation console.
+Thank you for your interest in contributing to Ghost-Watch C2 Terminal! This repository is a local simulation workbench for deception-workflow demonstrations, telemetry visualization, and cryptography experiments. It does not operate real command-and-control infrastructure, active cyber-defense systems, ballistic-missile-defense systems, radar, or electronic-warfare equipment.
 
 Please take a moment to review this document to ensure smooth, secure, and professional collaboration.
 
@@ -24,7 +24,7 @@ By participating in this project, you agree to abide by our [Code of Conduct](CO
 
 ```bash
 # Fork the repo via GitHub UI, then clone your fork
-git clone https://github.com/<your-username>/ghost-watch-c2.git
+git clone https://github.com/<your-username>/Ghost-Watch-C2-Terminal-advanced-.git
 cd ghost-watch-c2
 ```
 
@@ -39,7 +39,7 @@ git checkout -b fix/radar-sweep-azimuth
 ```
 
 Branch naming conventions:
-- `feat/` for new operational subsystems or visual widgets
+- `feat/` for new simulation components or visual widgets
 - `fix/` for bug fixes and UI alignment issues
 - `docs/` for documentation updates
 - `perf/` for animation and rendering optimizations
@@ -90,7 +90,7 @@ We follow the [Conventional Commits](https://www.conventionalcommits.org/) speci
 - `test:` Adding or updating tests
 - `chore:` Build scripts or dependency updates
 
-*Example:* `feat(bmd): add multi-azimuth intercept telemetry indicators`
+*Example:* `feat(simulation): add telemetry visualization`
 
 ---
 
