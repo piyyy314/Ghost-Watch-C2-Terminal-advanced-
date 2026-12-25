@@ -1,6 +1,6 @@
 # Contributing to Ghost-Watch C2 Terminal
 
-Thank you for your interest in contributing to Ghost-Watch C2 Terminal! This repository provides an advanced tactical command, control, active cyber-defense, and ballistic missile defense simulation console.
+Thank you for your interest in contributing to Ghost-Watch C2 Terminal. This repository is a simulation workbench for C2-style interfaces, deception concepts, telemetry visualization, state-transition demos, and cryptography-themed experiments. It is not a deployed command-and-control system, active cyber-defense platform, or ballistic-missile-defense system. Contributions must preserve the simulation boundary documented in the README.
 
 Please take a moment to review this document to ensure smooth, secure, and professional collaboration.
 
@@ -8,7 +8,7 @@ Please take a moment to review this document to ensure smooth, secure, and profe
 
 ## Code of Conduct
 
-By participating in this project, you agree to abide by our [Code of Conduct](CODE_OF_CONDUCT.md). We expect all contributors to maintain respectful, constructive, and mission-oriented communication.
+By participating in this project, you agree to abide by our [Code of Conduct](CODE_OF_CONDUCT.md). We expect all contributors to maintain respectful, constructive, and respectful, constructive, technically accurate communication.
 
 ---
 
