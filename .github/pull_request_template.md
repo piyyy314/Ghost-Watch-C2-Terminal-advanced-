@@ -2,16 +2,16 @@
 
 A concise, high-level overview of the tactical features, bug fixes, or optimizations introduced in this Pull Request.
 
-## Operational Subsystems Affected
+## Simulation Subsystems Affected
 
-- [ ] Tactical C2 Operations Dashboard
+- [ ] Simulation dashboard
 - [ ] Advanced Canary Trap Ecosystem (ACTS)
 - [ ] Post-Quantum Cryptography (PQC) Sandbox
 - [ ] Palantir Ontology Graph
 - [ ] Cerberus BSAU Insider Threat Profiler
 - [ ] CADL Deception Simulator
-- [ ] Spectrum / EW Jamming Suite
-- [ ] BMD Aegis Battle Lab / Radar
+- [ ] Spectrum visualization simulation
+- [ ] Radar visualization simulation
 - [ ] Blueprint Explorer
 - [ ] Omega Contingency Failsafe
 - [ ] System Diagnostics & Hardware ID Tooltip/Modal
